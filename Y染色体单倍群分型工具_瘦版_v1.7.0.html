@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="tool-version" content="1.7.0">
+<meta name="tool-build" content="2026-12-08">
+<title>Y 染色体单倍群分型工具 v1.7.0</title>
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --fg:#1f2933; --muted:#6b7780; --line:#dde4e9;
+  --brand:#0b5d8b; --brand-soft:#e8f1f6;
+  --der:#1e8a5a; --der-bg:#e6f4ec; --anc:#c0392b; --anc-bg:#fbeae8;
+  --het:#c77700; --het-bg:#fdf1df; --other:#6b7780; --miss:#9aa5ad;
+  --radius:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--fg);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:1080px;margin:0 auto;padding:18px 16px 60px}
+header.top{margin-bottom:14px}
+header.top h1{font-size:20px;margin:0 0 4px}
+header.top .sub{color:var(--muted);font-size:12.5px}
+.badge-src{display:inline-block;background:var(--brand-soft);color:var(--brand);border-radius:6px;padding:1px 8px;font-size:11.5px;margin-left:6px}
+.badge-ver{display:inline-block;background:#eaf4ff;color:#12507e;border:1px solid #bcd9f2;border-radius:6px;padding:2px 9px;font-size:12.5px;margin-left:8px;font-weight:700;letter-spacing:.2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+/* 运行状态：吸顶、显眼、带进度与计时 */
+.status{position:sticky;top:8px;z-index:30;background:#0f3f5f;color:#eaf6ff;border-radius:12px;padding:12px 16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(15,63,95,.22);transition:opacity .2s var(--ease-emph)}
+.status.hidden{display:none}
+.status-head{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700}
+.status-sub{margin-top:4px;font-size:12px;color:#a9cfe6;min-height:16px}
+.status-time{margin-left:auto;font-variant-numeric:tabular-nums;font-size:13px;color:#a9cfe6}
+.status-bar{margin-top:9px;height:7px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden}
+.status-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5fc3ff,#9be2c6);border-radius:999px;transition:width .25s var(--ease-emph)}
+.status.indet .status-bar i{width:36%;animation:slide 1.1s ease-in-out infinite}
+.status.ok{background:#14532d}
+.status.err{background:#7a2e1d}
+.spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:rot 900ms linear infinite}
+.status.ok .spin,.status.err .spin{display:none}
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes slide{0%{margin-left:-36%}100%{margin-left:100%}}
+.drop{border:1.5px dashed #b9c6cf;border-radius:var(--radius);padding:22px 16px;text-align:center;color:var(--muted);cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+.drop .big{font-size:15px;color:var(--fg);margin-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:inherit;border:1px solid var(--line);background:#f6f8f9;border-radius:8px;padding:7px 13px;cursor:pointer;color:var(--fg)}
+button:hover{background:#eceff2}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button.primary:hover{background:#094e76}
+button:disabled{opacity:.45;cursor:not-allowed}
+textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:8px;padding:10px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+input[type=file]{display:none}
+/* 结果卡 */
+.hero{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.hero .call{font-size:30px;font-weight:700;letter-spacing:.5px;color:var(--brand);word-break:break-all}
+.hero .meta{color:var(--muted);font-size:12.5px;margin-top:4px}
+.hero .call .snp{font-size:18px;font-weight:600;color:#5b6472;letter-spacing:0;margin-left:1px}
+.hero .meta.comp{color:#2b3a55}
+.conf{display:inline-flex;align-items:center;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600}
+.conf.high{background:var(--der-bg);color:var(--der)}
+.conf.mid{background:var(--het-bg);color:var(--het)}
+.conf.low{background:var(--anc-bg);color:var(--anc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:14px}
+.stat{background:#f8fafb;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat .k{color:var(--muted);font-size:11.5px}
+.stat .v{font-size:18px;font-weight:700;margin-top:2px;word-break:break-all}
+
+/* 分析结果板 */
+.result-board{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(15,60,90,.04)}
+.board-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.board-head h2{font-size:18px;margin:0;letter-spacing:.2px}
+.board-sub{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.5}
+.board-head .toolbar{margin:0}
+.board-head #expPng{white-space:nowrap;flex:0 0 auto}
+.result-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.result-card{min-width:0;background:#fbfcfd;border:1px solid var(--line);border-radius:11px;padding:14px}
+.result-card.isogg{border-top:3px solid #2d7fb0}
+.result-card.ysnp{border-top:3px solid #9a6b2f}
+.rc-kicker{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px}
+.rc-label{font-weight:700;color:var(--fg);font-size:15px}
+.rc-call{font-size:clamp(24px,4.8vw,32px);font-weight:700;letter-spacing:.4px;color:var(--brand);margin-top:8px;line-height:1.25;word-break:break-word}
+.rc-call.muted{color:var(--muted);font-size:20px}
+.rc-meta{color:var(--muted);font-size:12px;margin-top:5px;line-height:1.5}
+.rc-metrics{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.rc-metric{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-width:0}
+.rc-metric .k{color:var(--muted);font-size:10.5px;white-space:nowrap}
+.rc-metric .v{font-size:14px;font-weight:700;margin-top:1px;word-break:break-word}
+.rc-note{color:var(--muted);font-size:11.5px;line-height:1.6;margin-top:10px}
+/* 分析细节：默认收起，grid-rows 过渡 */
+.detail-panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;box-shadow:0 1px 6px rgba(15,60,90,.03)}
+.detail-toggle{display:flex;align-items:center;width:100%;gap:10px;background:transparent;border:0;border-radius:0;padding:15px 16px;text-align:left;color:var(--fg)}
+.detail-toggle:hover{background:#f8fafb;box-shadow:none}
+.detail-head-text{flex:1;min-width:0}
+.detail-title{font-weight:700;font-size:15px}
+.detail-sub{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail-chevron{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:#f1f5f7;color:var(--brand);display:grid;place-items:center;font-size:16px;line-height:1;transition:transform .3s var(--ease-emph),background-color .2s var(--ease-emph)}
+.detail-toggle[aria-expanded="true"] .detail-chevron{transform:rotate(180deg);background:var(--brand-soft)}
+.detail-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s var(--ease-emph)}
+.detail-body.open{grid-template-rows:1fr}
+.detail-inner{min-height:0;overflow:hidden;opacity:0;transform:translateY(-4px);transition:opacity .22s var(--ease-emph-out),transform .3s var(--ease-emph);padding:0 16px}
+.detail-body.open .detail-inner{opacity:1;transform:translateY(0);padding-bottom:16px}
+.detail-section-h{font-size:12.5px;font-weight:700;color:var(--fg);margin:14px 0 8px}
+.detail-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.detail-summary .rc-metric{background:#f8fafb}
+.detail-panel .chain{margin-top:0}
+.detail-panel .table-scroll{max-height:360px}
+@media (min-width:720px), (orientation: landscape){
+  .result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:719px) and (orientation: portrait){
+  .board-head{align-items:flex-start}
+}
+/* 路径链 */
+.chain{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+.chain-node{display:grid;grid-template-columns:150px 1fr;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;align-items:center}
+.chain-node .hg{font-weight:700;word-break:break-all}
+.chain-node.is-best{border-color:var(--brand);background:var(--brand-soft)}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{border-radius:6px;padding:1px 8px;font-size:11.5px;font-weight:600}
+.pill.der{background:var(--der-bg);color:var(--der)}
+.pill.anc{background:var(--anc-bg);color:var(--anc)}
+.pill.het{background:var(--het-bg);color:var(--het)}
+.pill.miss{background:#eef1f3;color:var(--miss)}
+.pill.other{background:#eef1f3;color:var(--other)}
+.rep{color:var(--muted);font-size:11.5px;word-break:break-all}
+/* 明细表 */
+.table-scroll{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
+.chain-more summary{cursor:pointer;color:var(--brand);font-size:13px;padding:8px 12px;border:1px dashed var(--line);border-radius:10px}
+.chain-more[open] summary{margin-bottom:6px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:560px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#f8fafb;color:var(--muted);font-weight:600}
+td.wrap{white-space:normal;word-break:break-all}
+tr:last-child td{border-bottom:none}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.toolbar .spacer{flex:1}
+.note{color:var(--muted);font-size:12px;margin-top:8px}
+.warn{background:var(--het-bg);color:var(--het);border-radius:8px;padding:8px 12px;font-size:12.5px;margin-top:10px}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--brand);font-weight:600}
+.hidden{display:none}
+.asm-pick{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.asm-pick select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12.5px;color:var(--ink)}
+
+/* ===== Material Design 3 过渡动效 ===== */
+:root{
+  --ease-emph: cubic-bezier(0.2, 0, 0, 1);        /* emphasized 标准进出 */
+  --ease-emph-in: cubic-bezier(0.3, 0, 0, 1);     /* emphasized 加速进入 */
+  --ease-emph-out: cubic-bezier(0, 0, 0, 1);      /* emphasized 减速进入 */
+  --dur-ent: 280ms;
+}
+@keyframes rise{
+  from{opacity:0; transform:translateY(14px) scale(.985)}
+  to{opacity:1; transform:translateY(0) scale(1)}
+}
+@keyframes fadeIn{from{opacity:0} to{opacity:1}}
+@keyframes popIn{
+  from{opacity:0; transform:scale(.96)}
+  to{opacity:1; transform:scale(1)}
+}
+/* 首屏进场：标题与卡片依次浮入 */
+header.top{animation:rise var(--dur-ent) var(--ease-emph) both}
+.wrap > .card{animation:rise var(--dur-ent) var(--ease-emph) 70ms both}
+/* 结果区进场 */
+#result > .card,#result > .result-board,#result > .detail-panel{animation:rise var(--dur-ent) var(--ease-emph) both}
+#result .hero{animation:popIn 300ms var(--ease-emph) both}
+#result .stat{animation:rise 240ms var(--ease-emph) both}
+#result .stat:nth-child(1){animation-delay:60ms}
+#result .stat:nth-child(2){animation-delay:100ms}
+#result .stat:nth-child(3){animation-delay:140ms}
+#result .stat:nth-child(4){animation-delay:180ms}
+.chain-node{animation:rise 240ms var(--ease-emph) both}
+.chain-node:nth-child(1){animation-delay:0ms}
+.chain-node:nth-child(2){animation-delay:35ms}
+.chain-node:nth-child(3){animation-delay:70ms}
+.chain-node:nth-child(4){animation-delay:105ms}
+.chain-node:nth-child(5){animation-delay:140ms}
+.chain-node:nth-child(6){animation-delay:175ms}
+.chain-node:nth-child(7){animation-delay:210ms}
+.chain-node:nth-child(8){animation-delay:245ms}
+.chain-node:nth-child(n+9){animation-delay:160ms}
+.table-scroll{animation:fadeIn 260ms var(--ease-emph-out) both}
+#result .toolbar{animation:fadeIn 220ms var(--ease-emph) both}
+/* 按钮与卡片的交互动效 */
+button{
+  transition:background-color .18s var(--ease-emph), border-color .18s var(--ease-emph),
+    color .18s var(--ease-emph), box-shadow .18s var(--ease-emph), transform .18s var(--ease-emph);
+}
+button:hover{box-shadow:0 2px 8px rgba(15,60,90,.12)}
+button:active{transform:scale(.97)}
+.card{transition:box-shadow .22s var(--ease-emph), border-color .22s var(--ease-emph)}
+.card:hover{box-shadow:0 3px 14px rgba(15,60,90,.08)}
+@media (max-width:600px){
+  .chain-node{grid-template-columns:1fr;gap:4px}
+  .hero .call{font-size:24px}
+  th,td{padding:6px 8px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-delay:0ms!important;transition-duration:1ms!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Y 染色体单倍群分型工具<span class="badge-ver" id="verBadge"></span><span class="badge-src" id="srcBadge">ISOGG 口径 · 三套坐标 · 外部资源</span></h1>
+    <div class="sub">本地分型：基因型数据不离开浏览器。支持 23andMe / 芯片矩阵 TXT、VCF，以及 chrY BAM（前端直接 pileup）；hg19/hg38/T2T 三套坐标与参考树在首次运行时从 Gitee 载入；仅分析 chrY 位点。</div>
+  </header>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:10px;gap:10px;flex-wrap:wrap;align-items:center">
+      <strong>输入样本</strong>
+      <label class="asm-pick">坐标版本
+        <select id="asmSelect"></select>
+      </label>
+      <label class="asm-pick">不匹配容忍
+        <select id="tolSelect">
+          <option value="auto" selected>自动 15%</option>
+          <option value="2pct">2% 严格</option>
+          <option value="0">0 个</option>
+          <option value="1">1 个</option>
+          <option value="2">2 个</option>
+        </select>
+      </label>
+    </div>
+    <div class="drop" id="drop">
+      <div class="big">点击选择或拖拽基因型文件 / BAM 到此处</div>
+      <div>TXT 矩阵（rsid / chromosome / position / genotype）、VCF，或 chrY BAM（前端直接 pileup）；也可直接粘贴文本到下方</div>
+      <input type="file" id="fileInput" accept=".txt,.vcf,.csv,.tsv,.gz,.bam,.bai">
+    </div>
+    <div style="margin-top:10px">
+      <textarea id="paste" placeholder="或粘贴基因型内容，例如：&#10;rs2032652	Y	21917313	TT&#10;rs9786139	Y	6753519	GG"></textarea>
+    </div>
+    <div class="toolbar">
+      <button class="primary" id="btnRun">开始分型</button>
+      <span class="spacer"></span>
+      <button id="btnClear">清空</button>
+    </div>
+    <div class="note" style="margin-top:8px">男性样本 Y 染色体为单倍体；芯片杂合位点单列，不计入纯合打分。</div>
+  </div>
+
+  <div id="status" class="status hidden">
+    <div class="status-head"><span class="spin"></span><span id="statusText">就绪</span><span class="status-time" id="statusTime"></span></div>
+    <div class="status-bar"><i id="statusFill"></i></div>
+    <div class="status-sub" id="statusSub"></div>
+  </div>
+
+  <div id="result"></div>
+
+  <div class="card">
+    <strong>口径与限制</strong>
+    <ul class="note" style="margin:6px 0 0 18px;padding:0">
+      <li>参考树：ISOGG 策展版 SNP 表（pathPhynder 2021-11-08 快照，8.9 万双等位位点），主干层级沿用标准骨干；rsid 留空，以位置匹配为主。三套坐标 SNP 表与树从 Gitee 仓库 <code>mothdna/paternal-tree-typing</code> 按需载入，不写入 HTML。</li>
+      <li>支持三套坐标：GRCh37/hg19、GRCh38/hg38、T2T-CHM13v2.0；BAM 按 chrY 长度在前端自动识别版本，也可在「坐标版本」下拉手动切换。芯片/矩阵默认 hg19，导入位点表时请与该表所用版本一致。</li>
+      <li>父系判定按 Chip Data Studio 口径：候选支系＝自身有衍生位点（或 2 个杂合）的节点；路径得分＝匹配＋0.5×杂合－1.5×不匹配－2.5×冲突；未覆盖不逐点扣分。</li>
+      <li>不匹配容忍默认“自动 15%”：祖先型位点只降低置信度、不硬阻断；也可切 2% 严格或固定 0/1/2 个。自动档会沿主链下探到有衍生命中且无强反证的最深子节点，标记“深下探”。</li>
+      <li>无父系保护：Y 位点 &lt;2、无衍生支持，或仅 1 个衍生且路径覆盖 &lt;2% 时判“未检出”，不硬报单标记支系。</li>
+      <li>低覆盖样本（参考 SNP 覆盖不足）结果仅供参考，建议结合更多 Y-SNP 测序或芯片位点复核。本工具不替代专业谱系检测。</li>
+      <li>BAM 测序样本：面板可直接拖入 chrY BAM，在前端按位点 pileup 取等位（无需索引，顺序流式读取）；门槛默认深度≥3、次等位≥20% 判异质、MAPQ≥20、碱基质量≥20，杂合位点单列不计纯合打分。配套命令行脚本 <code>y_hg_bam.py</code>（pysam）口径一致，可备用导出位点表。</li>
+      <li>坐标转换资源不内嵌：首次点「开始分型」时从 Gitee 载入 hg19 / hg38 / T2T 三套 SNP 表与参考树，之后缓存在内存复用；FTDNA 大树同样在首次运行时载入。</li>
+      <li><strong>工具版本 v1.7.0 · 构建 2026-12-08 14:50</strong>。本页为单文件 HTML，坐标资源首次从 Gitee 载入；基因型与 BAM 全程只在浏览器本地处理，不上传。旧版算法结果已作废，请以本版本为准。</li>
+    </ul>
+  </div>
+</div>
+
+<script>var YBam=(()=>{var $A=Object.defineProperty;var En=Object.getOwnPropertyDescriptor;var cn=Object.getOwnPropertyNames;var fn=Object.prototype.hasOwnProperty;var pt=t=>{throw TypeError(t)};var hn=(t,e,A)=>e in t?$A(t,e,{enumerable:!0,configurable:!0,writable:!0,value:A}):t[e]=A;var ln=(t,e)=>{for(var A in e)$A(t,A,{get:e[A],enumerable:!0})},dn=(t,e,A,i)=>{if(e&&typeof e=="object"||typeof e=="function")for(let n of cn(e))!fn.call(t,n)&&n!==A&&$A(t,n,{get:()=>e[n],enumerable:!(i=En(e,n))||i.enumerable});return t};var un=t=>dn($A({},"__esModule",{value:!0}),t);var D=(t,e,A)=>hn(t,typeof e!="symbol"?e+"":e,A),Je=(t,e,A)=>e.has(t)||pt("Cannot "+A);var R=(t,e,A)=>(Je(t,e,"read from private field"),A?A.call(t):e.get(t)),QA=(t,e,A)=>e.has(t)?pt("Cannot add the same private member more than once"):e instanceof WeakSet?e.add(t):e.set(t,A),z=(t,e,A,i)=>(Je(t,e,"write to private field"),i?i.call(t,A):e.set(t,A),A),H=(t,e,A)=>(Je(t,e,"access private method"),A);var Vr={};ln(Vr,{BamFile:()=>vA,BlobFile:()=>_A,streamBamRecords:()=>Nt});var V=class{constructor(e,A,i,n=A.blockPosition+65536){D(this,"minv");D(this,"maxv");D(this,"bin");D(this,"endPosition");this.minv=e,this.maxv=A,this.bin=i,this.endPosition=n}toString(){return`${this.minv.toString()}..${this.maxv.toString()} (bin ${this.bin}, fetchedSize ${this.fetchedSize()})`}fetchedSize(){return this.endPosition-this.minv.blockPosition}};function $(t){if(t?.aborted)throw Le(t)}function Le(t){let e=t.reason;return e===void 0?new DOMException("This operation was aborted","AbortError"):e}function _t(t){return typeof t?.addEventListener=="function"}var rA=class{constructor({fill:e,maxSize:A=1/0,sizeOf:i=()=>1,cacheKey:n=s=>String(s),idleTimeoutMs:r=0,budget:o}={}){D(this,"entries",new Map);D(this,"total",0);D(this,"settledCount",0);D(this,"limit");D(this,"shared");D(this,"fill");D(this,"sizeOf");D(this,"toCacheKey");D(this,"idleTimeoutMs");D(this,"sweepTimer");this.fill=e,this.limit=A,this.shared=o&&{budget:o,membership:o.register(this)},this.sizeOf=i,this.toCacheKey=n,this.idleTimeoutMs=r>0&&Number.isFinite(r)?r:void 0}get size(){return this.entries.size}get totalSize(){return this.total}get maxSize(){return this.limit}set maxSize(e){this.limit=e,this.evict()}waiterCount(e){return this.entries.get(this.toCacheKey(e))?.pending?.signals.size??0}async get(e,A,i){$(A);let n=this.toCacheKey(e),r=this.entries.get(n);r&&this.isDoomed(r)&&(this.release(n),r=void 0),r?this.touch(n,r):r=this.start(n,e,i),r.pending&&this.join(r.pending,A);try{return await this.settleFor(r,A)}finally{$(A)}}settleFor(e,A){if(!e.pending||!_t(A))return e.promise;let i,n=new Promise((o,s)=>{i=s}),r=()=>{i(Le(A))};return A.addEventListener("abort",r,{once:!0}),Promise.race([e.promise,n]).finally(()=>{A.removeEventListener("abort",r)})}getIfCached(e){let A=this.toCacheKey(e),i=this.entries.get(A);if(i){if(this.isDoomed(i)){this.release(A);return}return this.touch(A,i),i.promise}}has(e){let A=this.entries.get(this.toCacheKey(e));return A!==void 0&&!this.isDoomed(A)}delete(e){this.release(this.toCacheKey(e))}clear(){this.entries.clear(),this.shared?.budget.charge(this.shared.membership,-this.total),this.total=0,this.settledCount=0,this.stopSweep()}touch(e,A){this.entries.delete(e),this.entries.set(e,A),A.lastTouched=Date.now(),A.seq=this.stamp()}stamp(){return this.shared?.budget.nextSeq()??0}isDoomed(e){return e.pending?.controller.signal.aborted===!0}sweepIdle(){let e=this.idleTimeoutMs;if(e===void 0)return;let A=Date.now()-e;for(let[i,n]of this.entries)!n.pending&&n.lastTouched<=A&&this.release(i);this.settledCount===0&&this.stopSweep()}startSweep(){let e=this.idleTimeoutMs;if(e===void 0||this.sweepTimer!==void 0)return;let A=Math.min(2**31-1,Math.max(1e3,Math.floor(e/4))),i=new WeakRef(this),n=setInterval(()=>{let r=i.deref();r?r.sweepIdle():clearInterval(n)},A);this.sweepTimer=n,n.unref?.()}stopSweep(){this.sweepTimer!==void 0&&(clearInterval(this.sweepTimer),this.sweepTimer=void 0)}start(e,A,i){let n=i??(this.fill&&(g=>this.fill(A,g)));if(!n)throw new Error("SharedReadCache needs a fill, either on the cache or on the get() call");let r={signals:new Map,pinned:!1,controller:new AbortController},o={promise:Promise.resolve(n(r.controller.signal)),pending:r,size:0,lastTouched:Date.now(),seq:this.stamp()};this.entries.set(e,o);let s=()=>this.entries.get(e)===o,I=()=>{for(let[g,a]of r.signals)g.removeEventListener("abort",a);o.pending=void 0};return o.promise.then(g=>{let a=s()?this.weigh(g):void 0,E=s();I(),E&&(a===void 0?this.entries.delete(e):(o.lastTouched=Date.now(),o.size=a,this.settledCount++,this.total+=a,this.shared?.budget.charge(this.shared.membership,a),this.startSweep())),this.evict(),this.shared?.budget.evict()},()=>{s()&&this.release(e),I()}),o}weigh(e){try{let A=this.sizeOf(e);return Number.isFinite(A)&&A>=0?A:void 0}catch{return}}join(e,A){if(!_t(A))e.pinned=!0;else if(!A.aborted&&!e.signals.has(A)){let i=()=>{e.signals.delete(A),!e.pinned&&e.signals.size===0&&e.controller.abort(A.reason)};e.signals.set(A,i),A.addEventListener("abort",i,{once:!0})}}release(e){let A=this.entries.get(e);A&&(this.entries.delete(e),A.pending||this.settledCount--,this.total-=A.size,this.shared?.budget.charge(this.shared.membership,-A.size))}lruSpare(e=!1){if(!(this.settledCount<=(e?0:1))){for(let[A,i]of this.entries)if(!i.pending)return{cacheKey:A,seq:i.seq,last:this.settledCount===1}}}evict(){if(!(this.total<=this.limit))for(let[e,A]of this.entries){if(this.total<=this.limit||this.settledCount<=1)break;A.pending||this.release(e)}}};function Ue(t,e){if(!(e>0))throw new TypeError(`\`${t}\` must be a number greater than 0`)}var Y,K,oA,NA,kA,J,Ae,yA,ve,Ye,He,ee,HA=class{constructor(e){QA(this,J);QA(this,Y,new Map);QA(this,K,new Map);QA(this,oA);QA(this,NA);QA(this,kA);let A=e.maxAge??Number.POSITIVE_INFINITY;Ue("maxSize",e.maxSize),Ue("maxAge",A),z(this,oA,e.maxSize),z(this,NA,A),z(this,kA,e.onEviction)}get(e){let A=R(this,Y).get(e);if(A)return H(this,J,ve).call(this,e,A);let i=R(this,K).get(e);if(i&&!H(this,J,yA).call(this,e,i))return H(this,J,Ye).call(this,e,i),i.value}set(e,A,{maxAge:i=R(this,NA)}={}){let n={value:A,expiry:i===Number.POSITIVE_INFINITY?void 0:Date.now()+i};return R(this,Y).has(e)?R(this,Y).set(e,n):H(this,J,Ye).call(this,e,n),this}has(e){let A=R(this,Y).get(e)??R(this,K).get(e);return A!==void 0&&!H(this,J,yA).call(this,e,A)}peek(e){let A=R(this,Y).get(e)??R(this,K).get(e);return A?H(this,J,ve).call(this,e,A):void 0}expiresIn(e){let A=R(this,Y).get(e)??R(this,K).get(e);if(A)return A.expiry===void 0?Number.POSITIVE_INFINITY:A.expiry-Date.now()}delete(e){return R(this,Y).delete(e)||R(this,K).delete(e)}clear(){R(this,Y).clear(),R(this,K).clear()}resize(e){Ue("maxSize",e);let A=[...H(this,J,ee).call(this)],i=A.length-e;i<0?(z(this,Y,new Map(A)),z(this,K,new Map)):(H(this,J,Ae).call(this,A.slice(0,i)),H(this,J,He).call(this,A.slice(i))),z(this,oA,e)}evict(e=1){if(!(e>0))return;let A=[...H(this,J,ee).call(this)],i=Math.trunc(Math.min(e,A.length-1));i>0&&(H(this,J,Ae).call(this,A.slice(0,i)),H(this,J,He).call(this,A.slice(i)))}get size(){return Math.min(R(this,Y).size+R(this,K).size,R(this,oA))}get maxSize(){return R(this,oA)}get maxAge(){return R(this,NA)}*entriesAscending(){for(let[e,A]of H(this,J,ee).call(this))yield[e,A.value]}*entriesDescending(){for(let e of[R(this,Y),R(this,K)])for(let[A,i]of[...e].reverse())H(this,J,yA).call(this,A,i)||(yield[A,i.value])}entries(){return this.entriesAscending()}[Symbol.iterator](){return this.entriesAscending()}*keys(){for(let[e]of this)yield e}*values(){for(let[,e]of this)yield e}forEach(e,A=this){for(let[i,n]of this)e.call(A,n,i,this)}get[Symbol.toStringTag](){return"QuickLRU"}toString(){return`QuickLRU(${this.size}/${this.maxSize})`}[Symbol.for("nodejs.util.inspect.custom")](){return this.toString()}};Y=new WeakMap,K=new WeakMap,oA=new WeakMap,NA=new WeakMap,kA=new WeakMap,J=new WeakSet,Ae=function(e){let A=R(this,kA);if(A)for(let[i,n]of e)A(i,n.value)},yA=function(e,A){var i;return A.expiry!==void 0&&A.expiry<=Date.now()?((i=R(this,kA))==null||i.call(this,e,A.value),this.delete(e),!0):!1},ve=function(e,A){return H(this,J,yA).call(this,e,A)?void 0:A.value},Ye=function(e,A){if(R(this,K).delete(e),R(this,Y).set(e,A),R(this,Y).size>=R(this,oA)){let i=R(this,K);z(this,K,R(this,Y)),z(this,Y,new Map),H(this,J,Ae).call(this,i)}},He=function(e){z(this,K,new Map(e)),z(this,Y,new Map)},ee=function*(){for(let e of[R(this,K),R(this,Y)])for(let A of e)H(this,J,yA).call(this,...A)||(yield A)};async function pA(t){return t.bytes?t.bytes():new Uint8Array(await t.arrayBuffer())}async function te(t,e,A){if(e==="utf8"||e==="utf-8")return t.text();if(e)throw new Error(`unsupported encoding: ${e}`);return A&&"body"in t?Te(t,A):pA(t)}function ie(t){return typeof t=="string"?{encoding:t,opts:{}}:{encoding:t?.encoding,opts:t??{}}}function bt(t){let e=/\/(\d+)$/.exec(t??"")?.[1];return e===void 0?void 0:parseInt(e,10)}function wn(t){let e=t.headers.get("content-length"),A=e===null?Number.NaN:Number(e);return Number.isSafeInteger(A)&&A>=0?A:void 0}var Dn=50;async function Te(t,e){let A=wn(t),i=t.body;if(!i||A===void 0){let I=await pA(t);return e(I.byteLength,A??I.byteLength),I}let n=i.getReader(),r=new Uint8Array(A),o=0,s=Date.now();e(0,A);for(let I=await n.read();!I.done;I=await n.read()){if(o+I.value.byteLength>r.length){let a=new Uint8Array(Math.max(o+I.value.byteLength,r.length*2));a.set(r.subarray(0,o)),r=a}r.set(I.value,o),o+=I.value.byteLength;let g=Date.now();g-s>=Dn&&(s=g,e(o,A))}return e(o,A),o===r.length?r:r.slice(0,o)}var _A=class{constructor(e){D(this,"source");D(this,"blob");this.blob=e}async read(e,A=0,i={}){if(e===0)return new Uint8Array(0);i.signal?.throwIfAborted();let n=await pA(this.blob.slice(A,A+e));return i.signal?.throwIfAborted(),n}async readFile(e){let{encoding:A,opts:i}=ie(e);i.signal?.throwIfAborted();let n=await te(this.blob,A);return i.signal?.throwIfAborted(),n}stat(){return Promise.resolve({size:this.blob.size})}close(){return Promise.resolve()}};function mn(...t){let e=new Map;for(let A of t)for(let[i,n]of Object.entries(A??{}))e.set(i.toLowerCase(),[i,n]);return Object.fromEntries(e.values())}function ne(t){let e=t.body;typeof e?.cancel=="function"&&e.cancel().catch(()=>{})}function Ft(t){return Number.isSafeInteger(t)&&t>=0}function xn(t){return typeof t=="object"&&t!==null&&"name"in t&&t.name==="TypeError"}var bA=class{constructor(e,A={}){D(this,"url");D(this,"_stat");D(this,"statProbe");D(this,"fetchImplementation");D(this,"baseHeaders");D(this,"baseOverrides");D(this,"baseSignal");D(this,"rangesIgnored",!1);this.url=e,this.baseHeaders=A.headers??{},this.baseOverrides=A.overrides??{},this.baseSignal=A.signal,this.fetchImplementation=A.fetch??globalThis.fetch.bind(globalThis)}get source(){return this.url}buildRequest(e,A){let i=e.signal??this.baseSignal;return{method:"GET",redirect:"follow",mode:"cors",cache:"no-cache",...this.baseOverrides,...e.overrides,headers:mn(this.baseHeaders,e.headers,A),...i?{signal:i}:{}}}async fetch(e,A){let i=await this.fetchWorkingAroundCorsCache(e,A);if(this.mayBeStaleIfRange(i,A)){ne(i);let n=await this.fetchWorkingAroundCorsCache(e,{...A,cache:"reload"});return this.rangesIgnored=n.status===200,n}return i}mayBeStaleIfRange(e,A){return e.status===200&&!this.rangesIgnored&&A?.cache!=="reload"&&A?.cache!=="no-store"&&new Headers(A?.headers).has("range")}async fetchWorkingAroundCorsCache(e,A){let i=r=>xn(r)&&!A?.signal?.aborted?new Error(`Network error fetching ${e}`,{cause:r}):r,n;try{n=await this.fetchImplementation(e,A)}catch(r){if(`${r}`.includes("Failed to fetch")){console.warn(`generic-filehandle: refetching ${e} to attempt to work around chrome CORS header caching bug`);try{n=await this.fetchImplementation(e,{...A,cache:"reload"})}catch(o){throw i(o)}}else throw i(r)}return n}async read(e,A,i={}){if(!Ft(e)||!Ft(A))throw new TypeError(`read() called with an invalid length or position (length=${e}, position=${A}). The index file may be corrupt.`);return e===0?new Uint8Array(0):this.fetchBytes(e,A,i)}async fetchBytes(e,A,i){let n=await this.fetch(this.url,this.buildRequest(i,{range:`bytes=${A}-${A+e-1}`}));if(n.status===416)return ne(n),new Uint8Array(0);if(this.checkOk(n),n.status===200&&A===0||n.status===206){let r=bt(n.headers.get("content-range"));r!==void 0&&(this._stat={size:r});let o=i.onProgress?await Te(n,i.onProgress):await pA(n);return!this._stat&&n.status===200&&(this._stat={size:o.byteLength}),o.byteLength<=e?o:o.slice(0,e)}throw ne(n),new Error(n.status===200?`${this.url} fetch returned status 200, expected 206`:`HTTP ${n.status} fetching ${this.url}`)}checkOk(e){if(!e.ok)throw ne(e),new Error(`HTTP ${e.status} fetching ${this.url}`)}async readFile(e){let{encoding:A,opts:i}=ie(e),n=await this.fetch(this.url,this.buildRequest(i));this.checkOk(n);let r=await this.readFileBody(n,A,i.onProgress);return n.status===200&&typeof r!="string"&&(this._stat={size:r.byteLength}),r}readFileBody(e,A,i){return te(e,A,i)}async stat(){return this._stat||(this.statProbe??(this.statProbe=this.read(10,0).finally(()=>{this.statProbe=void 0})),await this.statProbe),this._stat??{size:0}}close(){return Promise.resolve()}};var re=class{constructor(e,A={}){D(this,"source");this.source=e}unimplemented(){return Promise.reject(new Error(`LocalFile is unimplemented in the browser (${this.source})`))}readFile(e){return this.unimplemented()}read(e,A,i){return this.unimplemented()}stat(){return this.unimplemented()}close(){return this.unimplemented()}};var EA=class{constructor(e,A){D(this,"blockPosition");D(this,"dataPosition");this.blockPosition=e,this.dataPosition=A}toString(){return`${this.blockPosition}:${this.dataPosition}`}};function cA(t,e=0){return new EA(t[e+7]*1099511627776+t[e+6]*4294967296+t[e+5]*16777216+t[e+4]*65536+t[e+3]*256+t[e+2],t[e+1]<<8|t[e])}function Ke(t,e){return t.blockPosition-e.blockPosition||t.dataPosition-e.dataPosition}var oe=21840194;function SA(t,e){let A=t.getInt32(e,!0);if(A<32)throw new Error(`corrupt BAM record: block_size ${A} at byte ${e}`);return A}function St(t,e,A){let i=3735928559,n=1103547991;for(let r=e;r<A;r++){let o=t[r];i=Math.imul(i^o,2654435761),n=Math.imul(n^o,1597334677)}return i=Math.imul(i^i>>>16,2246822507),i^=Math.imul(n^n>>>13,3266489909),n=Math.imul(n^n>>>16,2246822507),n^=Math.imul(i^i>>>13,3266489909),4294967296*(2097151&n)+(i>>>0)}function fA(t,e,A){return t??(e?new re(e):A?new bA(A):void 0)}var FA=6;function Rt(t,e){if(e===void 0||t.length<=FA)return t;let A=0;for(;A<t.length&&t[A].minv.blockPosition<e;)A++;return A===0||A>=t.length?t:t.slice(0,Math.max(A,FA))}function TA(t,e){let A=t.length;if(A===0)return t;let i;if(e){let s=e.blockPosition,I=e.dataPosition;i=[];for(let g=0;g<A;g++){let a=t[g],E=a.maxv;(E.blockPosition-s||E.dataPosition-I)>0&&i.push(a)}if(i.length===0)return i}else i=t;i.sort((s,I)=>{let g=s.minv.blockPosition-I.minv.blockPosition;return g!==0?g:s.minv.dataPosition-I.minv.dataPosition});let n=[i[0]],r=i[0].minv.blockPosition,o=i[0].maxv.blockPosition;for(let s=1;s<i.length;s++){let I=i[s],g=I.minv.blockPosition,a=I.maxv.blockPosition;if(g-o<65e3&&a-r<5e6){let E=n[n.length-1];(a-o||I.maxv.dataPosition-E.maxv.dataPosition)>0&&(n[n.length-1]=new V(E.minv,I.maxv,E.bin,I.endPosition),o=a)}else n.push(I),r=g,o=a}return yn(n)}function yn(t){let e=[t[0]];for(let A=1;A<t.length;A++){let i=t[A],n=e[e.length-1].maxv;if((i.minv.blockPosition-n.blockPosition||i.minv.dataPosition-n.dataPosition)>=0){e.push(i);continue}(i.maxv.blockPosition-n.blockPosition||i.maxv.dataPosition-n.dataPosition)>0&&e.push(new V(n,i.maxv,i.bin,i.endPosition))}return e}function se(t,e){let A=t[e]|t[e+1]<<8|t[e+2]<<16|t[e+3]<<24;return{lineCount:((t[e+4]|t[e+5]<<8|t[e+6]<<16|t[e+7]<<24)>>>0)*2**32+(A>>>0)}}function ge(t,e=[]){if(t.length===0)return;let A=new Array(e.length+t.length*2),i=0;for(let n=0,r=e.length;n<r;n++)A[i++]=e[n];for(let n of t)A[i++]=n.minv.blockPosition,A[i++]=n.maxv.blockPosition;A.sort((n,r)=>n-r);for(let n of t){let r=n.maxv.blockPosition,o=0,s=A.length;for(;o<s;){let I=o+s>>>1;A[I]>r?s=I:o=I+1}o<A.length&&(n.endPosition=Math.min(n.endPosition,A[o]))}}function ae(t,e){let A=t.subarray(8,8+e),i=A.indexOf(0);return new TextDecoder("utf8").decode(i===-1?A:A.subarray(0,i))}function Ie(t,e,A){if(e+4>t.length)return;let i=new DataView(t.buffer,t.byteOffset,t.byteLength),n=i.getInt32(e,!0),r=Object.create(null),o=[],s=new TextDecoder("utf8"),I=e+4;for(let g=0;g<n;g++){if(I+8>t.length)return;let a=i.getInt32(I,!0);if(I+8+a>t.length)return;let E=A(s.decode(t.subarray(I+4,I+4+a-1))),B=i.getInt32(I+a+4,!0);r[E]=g,o.push({refName:E,length:B}),I+=8+a}return{chrToIndex:r,indexToChr:o,end:I}}function Ce(t,e,A,i){let n=i?i.blockPosition:1/0,r=i?i.dataPosition:0,o=!1;for(let s=0;s<A;s++){let I=e+s*8,g=t[I+7]*1099511627776+t[I+6]*4294967296+t[I+5]*16777216+t[I+4]*65536+t[I+3]*256+t[I+2],a=t[I+1]<<8|t[I];(g!==0||a!==0)&&(g<n||g===n&&a<r)&&(n=g,r=a,o=!0)}return o?new EA(n,r):i}function Gt(t,e=A=>A){let A=new TextDecoder,i=0,n=0,r=[],o=Object.create(null);for(let s=0;s<t.length;s++)if(!t[s]){if(n<s){let I=e(A.decode(t.subarray(n,s)));r[i]=I,o[I]=i}n=s+1,i++}return{refNameToId:o,refIdToName:r}}function W(t){let e=0;for(let n of t)e+=n.length;let A=new Uint8Array(e),i=0;for(let n of t)A.set(n,i),i+=n.length;return A}function Nn(t){return t.end>t.start?t.end:t.start+1}function Mt(t,e,A,i,n=[]){for(let r=0,o=t.length;r<o;r++){let s=t[r];if(s.ref_id===e){if(s.start>=i)break;Nn(s)>A&&n.push(s)}else if(s.ref_id>e)break}return n}function Be(t,e=5){let A=new HA({maxSize:e});return i=>{let n=A.get(i);if(n!==void 0)return n;let r=t(i);return r&&A.set(i,r),r}}function kn(t,e,A,i){if(e>2**(A+i*3))return;let n=(8**(i+1)-1)/7,r=(8**i-1)/7+Math.floor((e-1)/2**A)+1;for(r>=n&&(r=0);;){for(;r%8===1;)r=(r-1)/8;if(r===0)return;let o=t[r];if(o?.length){let s=o[0].minv;for(let I=1;I<o.length;I++){let g=o[I].minv;Ke(g,s)<0&&(s=g)}return s}r++}}var hA=class{constructor({filehandle:e,renameRefSeq:A=i=>i}){D(this,"filehandle");D(this,"renameRefSeq");D(this,"parseCache",new rA({}));this.filehandle=e,this.renameRefSeq=A}async blocksForRange(e,A,i,n={}){A<0&&(A=0);let o=(await this.parse(n)).indices(e);if(!o)return[];let s=this.reg2bins(A,i);if(s.length===0)return[];let I=[],{binIndex:g}=o;for(let[B,C]of s)for(let f=B;f<=C;f++){let h=g[f];if(h)for(let c=0,l=h.length;c<l;c++)I.push(h[c])}let a=TA(I,this.getLowestChunk(o,A)),E=kn(g,i,this.minShift,this.depth);if(E){let B=a.length;for(;B>0&&Ke(a[B-1].minv,E)>=0;)B--;a.length=B}return a}parse(e={}){return this.parseCache.get("index",e.signal,A=>this._parse({...e,signal:A}))}async lineCount(e,A){return(await this.parse(A)).indices(e)?.stats?.lineCount??0}async hasRefSeq(e,A){return!!(await this.parse(A)).indices(e)}async estimatedBytesForRegions(e,A){let i=await this.parse(A),n=await Promise.all(e.map(async s=>{let I=await this.blocksForRange(s.refId,s.start,s.end,A),g=i.indices(s.refId);return g?Rt(I,this.getHighestChunk(g,s.end)):I})),r=TA(n.flat()),o=0;for(let s of r)o+=s.fetchedSize();return o}};var Jt=new Float64Array(0),pn=21578050,lA=14,_n=1<<lA,qe=5,Qe=2**(lA+qe*3);function bn(t,e){return t-t%e}function Fn(t,e){let A=t%e;return A===0?t:t-A+e}function Sn(t,e){for(let A=t.length-2;A>=0;A--)t[A]===0&&e[A]===0&&(t[A]=t[A+1],e[A]=e[A+1])}function Rn(t,e){return t>Qe&&(t=Qe),e>Qe&&(e=Qe),e-=1,[[0,0],[1+(t>>26),1+(e>>26)],[9+(t>>23),9+(e>>23)],[73+(t>>20),73+(e>>20)],[585+(t>>17),585+(e>>17)],[4681+(t>>lA),4681+(e>>lA)]]}var KA=class extends hA{constructor(){super(...arguments);D(this,"minShift",lA);D(this,"depth",qe)}async _parse(A){let i=await this.filehandle.readFile(A),n=new DataView(i.buffer,i.byteOffset,i.byteLength);if(n.getUint32(0,!0)!==pn)throw new Error("Not a BAI file");let r=n.getInt32(4,!0),o=((1<<(qe+1)*3)-1)/7,s=8,I,g=[];for(let E=0;E<r;E++){g.push(s);let B=n.getInt32(s,!0);s+=4;for(let f=0;f<B;f+=1){let h=n.getUint32(s,!0);if(s+=4,h===o+1)s+=4,s+=32;else{if(h>o+1)throw new Error("bai index contains too many bins, please use CSI");{let c=n.getInt32(s,!0);s+=4+16*c}}}let C=n.getInt32(s,!0);s+=4,I=Ce(i,s,C,I),s+=8*C}function a(E){let B=g[E];if(B===void 0)return;let C=n.getInt32(B,!0),f;B+=4;let h={};for(let u=0;u<C;u+=1){let Q=n.getUint32(B,!0);if(B+=4,Q===o+1)B+=4,f=se(i,B+16),B+=32;else{if(Q>o+1)throw new Error("bai index contains too many bins, please use CSI");{let m=n.getInt32(B,!0);B+=4;let N=new Array(m);for(let w=0;w<m;w++){let x=cA(i,B);B+=8;let p=cA(i,B);B+=8,N[w]=new V(x,p,Q)}h[Q]=N}}}let c=n.getInt32(B,!0);B+=4;let l=c===0?Jt:new Float64Array(c),d=c===0?Jt:new Float64Array(c);for(let u=0;u<c;u++)l[u]=i[B+7]*1099511627776+i[B+6]*4294967296+i[B+5]*16777216+i[B+4]*65536+i[B+3]*256+i[B+2],d[u]=i[B+1]<<8|i[B],B+=8;return Sn(l,d),ge(Object.values(h).flat(),l),{binIndex:h,linearBlockPositions:l,linearDataPositions:d,stats:f}}return{bai:!0,firstDataLine:I,indices:Be(a),refCount:r}}async indexCov(A,i,n,r){let o=_n,I=(await this.parse(r)).indices(A);if(!I)return[];let{linearBlockPositions:g,stats:a}=I,E=g.length;if(E===0)return[];let B=(E-1)*o,C=i===void 0?0:Math.min(Math.max(bn(i,o),0),B),f=n===void 0?B:Math.min(Fn(n,o),B);if(f<=C)return[];let h=new Array((f-C)/o),c=g[E-1],l=a?.lineCount??0,d=g[C/o];for(let u=C/o,Q=0;u<f/o;u++,Q++){let m=g[u+1];h[Q]={score:(m-d)*l/c,start:u*o,end:u*o+o},d=m}return h}reg2bins(A,i){return Rn(A,i)}getLowestChunk(A,i){let{linearBlockPositions:n,linearDataPositions:r}=A,o=Math.min(i>>lA,n.length-1);return o<0?void 0:{blockPosition:n[o],dataPosition:r[o]}}getHighestChunk(A,i){let{linearBlockPositions:n}=A,r=(i>>lA)+1;return r<n.length?n[r]:void 0}};var Pe=0;var Oe=2;var qA=4;var sA=0,PA=1,Lt=2;var Ut=-5;function Gn(t,e){return Object.prototype.hasOwnProperty.call(t,e)}function vt(t){for(var e=Array.prototype.slice.call(arguments,1);e.length;){var A=e.shift();if(A){if(typeof A!="object")throw new TypeError(A+"must be non-object");for(var i in A)Gn(A,i)&&(t[i]=A[i])}}return t}function ce(t,e){return t.length===e?t:t.subarray?t.subarray(0,e):(t.length=e,t)}var OA={arraySet:function(t,e,A,i,n){if(e.subarray&&t.subarray){t.set(e.subarray(A,A+i),n);return}for(var r=0;r<i;r++)t[n+r]=e[A+r]},flattenChunks:function(t){var e,A,i,n,r,o;for(i=0,e=0,A=t.length;e<A;e++)i+=t[e].length;for(o=new Uint8Array(i),n=0,e=0,A=t.length;e<A;e++)r=t[e],o.set(r,n),n+=r.length;return o},Buf8:function(t){return new Uint8Array(t)},Buf16:function(t){return new Uint16Array(t)},Buf32:function(t){return new Int32Array(t)}},ZA={arraySet:function(t,e,A,i,n){for(var r=0;r<i;r++)t[n+r]=e[A+r]},flattenChunks:function(t){return[].concat.apply([],t)},Buf8:function(t){return new Array(t)},Buf16:function(t){return new Array(t)},Buf32:function(t){return new Array(t)}},RA=()=>{let t=typeof Uint8Array<"u"&&typeof Uint16Array<"u"&&typeof Int32Array<"u";return RA=()=>t,t},AA=(t,e,A,i,n)=>(AA=RA()?OA.arraySet:ZA.arraySet,AA(t,e,A,i,n)),Ee=t=>(Ee=RA()?OA.flattenChunks:ZA.flattenChunks,Ee(t)),tA=t=>(tA=RA()?OA.Buf8:ZA.Buf8,tA(t)),gA=t=>(gA=RA()?OA.Buf16:ZA.Buf16,gA(t)),dA=t=>(dA=RA()?OA.Buf32:ZA.Buf32,dA(t));var Yt=function(){let t=!0;try{String.fromCharCode.apply(null,[0])}catch{t=!1}return Yt=()=>t,t},Ht=function(){let t=!0;try{String.fromCharCode.apply(null,new Uint8Array(1))}catch{t=!1}return Ht=()=>t,t},Ze=function(t){for(var e=tA(256),A=0;A<256;A++)e[A]=A>=252?6:A>=248?5:A>=240?4:A>=224?3:A>=192?2:1;return e[254]=e[254]=1,Ze=i=>e[i],e[t]};function Xe(t){var e,A,i,n,r,o=t.length,s=0;for(n=0;n<o;n++)A=t.charCodeAt(n),(A&64512)===55296&&n+1<o&&(i=t.charCodeAt(n+1),(i&64512)===56320&&(A=65536+(A-55296<<10)+(i-56320),n++)),s+=A<128?1:A<2048?2:A<65536?3:4;for(e=new Uint8Array(s),r=0,n=0;r<s;n++)A=t.charCodeAt(n),(A&64512)===55296&&n+1<o&&(i=t.charCodeAt(n+1),(i&64512)===56320&&(A=65536+(A-55296<<10)+(i-56320),n++)),A<128?e[r++]=A:A<2048?(e[r++]=192|A>>>6,e[r++]=128|A&63):A<65536?(e[r++]=224|A>>>12,e[r++]=128|A>>>6&63,e[r++]=128|A&63):(e[r++]=240|A>>>18,e[r++]=128|A>>>12&63,e[r++]=128|A>>>6&63,e[r++]=128|A&63);return e}function Mn(t,e){if(e<65534&&(t.subarray&&Ht()||!t.subarray&&Yt()))return String.fromCharCode.apply(null,ce(t,e));for(var A="",i=0;i<e;i++)A+=String.fromCharCode(t[i]);return A}function Tt(t){for(var e=new Uint8Array(t.length),A=0,i=e.length;A<i;A++)e[A]=t.charCodeAt(A);return e}function Kt(t,e){var A,i,n,r,o=e||t.length,s=new Array(o*2);for(i=0,A=0;A<o;){if(n=t[A++],n<128){s[i++]=n;continue}if(r=Ze(n),r>4){s[i++]=65533,A+=r-1;continue}for(n&=r===2?31:r===3?15:7;r>1&&A<o;)n=n<<6|t[A++]&63,r--;if(r>1){s[i++]=65533;continue}n<65536?s[i++]=n:(n-=65536,s[i++]=55296|n>>10&1023,s[i++]=56320|n&1023)}return Mn(s,i)}function qt(t,e){var A;for(e=e||t.length,e>t.length&&(e=t.length),A=e-1;A>=0&&(t[A]&192)===128;)A--;return A<0||A===0?e:A+Ze(t[A])>e?A:e}function ze(){this.text=0,this.time=0,this.xflags=0,this.os=0,this.extra=null,this.extra_len=0,this.name="",this.comment="",this.hcrc=0,this.done=!1}function XA(t,e,A,i){for(var n=t&65535|0,r=t>>>16&65535|0,o=0;A!==0;){o=A>2e3?2e3:A,A-=o;do n=n+e[i++]|0,r=r+n|0;while(--o);n%=65521,r%=65521}return n|r<<16|0}function Jn(){for(var t,e=[],A=0;A<256;A++){t=A;for(var i=0;i<8;i++)t=t&1?3988292384^t>>>1:t>>>1;e[A]=t}return e}var Pt=function(){let t=Jn();return Pt=()=>t,t};function Z(t,e,A,i){var n=Pt(),r=i+A;t^=-1;for(var o=i;o<r;o++)t=t>>>8^n[(t^e[o])&255];return t^-1}var fe=30,Ln=12;function We(t,e){var A,i,n,r,o,s,I,g,a,E,B,C,f,h,c,l,d,u,Q,m,N,w,x,p,k;A=t.state,i=t.next_in,p=t.input,n=i+(t.avail_in-5),r=t.next_out,k=t.output,o=r-(e-t.avail_out),s=r+(t.avail_out-257),I=A.dmax,g=A.wsize,a=A.whave,E=A.wnext,B=A.window,C=A.hold,f=A.bits,h=A.lencode,c=A.distcode,l=(1<<A.lenbits)-1,d=(1<<A.distbits)-1;A:do{f<15&&(C+=p[i++]<<f,f+=8,C+=p[i++]<<f,f+=8),u=h[C&l];e:for(;;){if(Q=u>>>24,C>>>=Q,f-=Q,Q=u>>>16&255,Q===0)k[r++]=u&65535;else if(Q&16){m=u&65535,Q&=15,Q&&(f<Q&&(C+=p[i++]<<f,f+=8),m+=C&(1<<Q)-1,C>>>=Q,f-=Q),f<15&&(C+=p[i++]<<f,f+=8,C+=p[i++]<<f,f+=8),u=c[C&d];t:for(;;){if(Q=u>>>24,C>>>=Q,f-=Q,Q=u>>>16&255,Q&16){if(N=u&65535,Q&=15,f<Q&&(C+=p[i++]<<f,f+=8,f<Q&&(C+=p[i++]<<f,f+=8)),N+=C&(1<<Q)-1,N>I){t.msg="invalid distance too far back",A.mode=fe;break A}if(C>>>=Q,f-=Q,Q=r-o,N>Q){if(Q=N-Q,Q>a&&A.sane){t.msg="invalid distance too far back",A.mode=fe;break A}if(w=0,x=B,E===0){if(w+=g-Q,Q<m){m-=Q;do k[r++]=B[w++];while(--Q);w=r-N,x=k}}else if(E<Q){if(w+=g+E-Q,Q-=E,Q<m){m-=Q;do k[r++]=B[w++];while(--Q);if(w=0,E<m){Q=E,m-=Q;do k[r++]=B[w++];while(--Q);w=r-N,x=k}}}else if(w+=E-Q,Q<m){m-=Q;do k[r++]=B[w++];while(--Q);w=r-N,x=k}for(;m>2;)k[r++]=x[w++],k[r++]=x[w++],k[r++]=x[w++],m-=3;m&&(k[r++]=x[w++],m>1&&(k[r++]=x[w++]))}else{w=r-N;do k[r++]=k[w++],k[r++]=k[w++],k[r++]=k[w++],m-=3;while(m>2);m&&(k[r++]=k[w++],m>1&&(k[r++]=k[w++]))}}else if((Q&64)===0){u=c[(u&65535)+(C&(1<<Q)-1)];continue t}else{t.msg="invalid distance code",A.mode=fe;break A}break}}else if((Q&64)===0){u=h[(u&65535)+(C&(1<<Q)-1)];continue e}else if(Q&32){A.mode=Ln;break A}else{t.msg="invalid literal/length code",A.mode=fe;break A}break}}while(i<n&&r<s);m=f>>3,i-=m,f-=m<<3,C&=(1<<f)-1,t.next_in=i,t.next_out=r,t.avail_in=i<n?5+(n-i):5-(i-n),t.avail_out=r<s?257+(s-r):257-(r-s),A.hold=C,A.bits=f}var GA=15,Ot=852,Zt=592,Xt=0,je=1,zt=2,Un=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258,0,0],vn=[16,16,16,16,16,16,16,16,17,17,17,17,18,18,18,18,19,19,19,19,20,20,20,20,21,21,21,21,16,72,78],Yn=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577,0,0],Hn=[16,16,16,16,17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,25,25,26,26,27,27,28,28,29,29,64,64];function uA(t,e,A,i,n,r,o,s){var I=s.bits,g=0,a=0,E=0,B=0,C=0,f=0,h=0,c=0,l=0,d=0,u,Q,m,N,w,x=null,p=0,k,y=gA(GA+1),F=gA(GA+1),b=null,G=0,_,S,L;for(g=0;g<=GA;g++)y[g]=0;for(a=0;a<i;a++)y[e[A+a]]++;for(C=I,B=GA;B>=1&&y[B]===0;B--);if(C>B&&(C=B),B===0)return n[r++]=1<<24|64<<16|0,n[r++]=1<<24|64<<16|0,s.bits=1,0;for(E=1;E<B&&y[E]===0;E++);for(C<E&&(C=E),c=1,g=1;g<=GA;g++)if(c<<=1,c-=y[g],c<0)return-1;if(c>0&&(t===Xt||B!==1))return-1;for(F[1]=0,g=1;g<GA;g++)F[g+1]=F[g]+y[g];for(a=0;a<i;a++)e[A+a]!==0&&(o[F[e[A+a]]++]=a);if(t===Xt?(x=b=o,k=19):t===je?(x=Un,p-=257,b=vn,G-=257,k=256):(x=Yn,b=Hn,k=-1),d=0,a=0,g=E,w=r,f=C,h=0,m=-1,l=1<<C,N=l-1,t===je&&l>Ot||t===zt&&l>Zt)return 1;for(;;){_=g-h,o[a]<k?(S=0,L=o[a]):o[a]>k?(S=b[G+o[a]],L=x[p+o[a]]):(S=96,L=0),u=1<<g-h,Q=1<<f,E=Q;do Q-=u,n[w+(d>>h)+Q]=_<<24|S<<16|L|0;while(Q!==0);for(u=1<<g-1;d&u;)u>>=1;if(u!==0?(d&=u-1,d+=u):d=0,a++,--y[g]===0){if(g===B)break;g=e[A+o[a]]}if(g>C&&(d&N)!==m){for(h===0&&(h=C),w+=E,f=g-h,c=1<<f;f+h<B&&(c-=y[f+h],!(c<=0));)f++,c<<=1;if(l+=1<<f,t===je&&l>Ot||t===zt&&l>Zt)return 1;m=d&N,n[m]=C<<24|f<<16|w-r|0}}return d!==0&&(n[w+d]=g-h<<24|64<<16|0),s.bits=C,0}var Tn=0,wi=1,Di=2,Wt=4,Kn=5,he=6,wA=0,qn=1,Pn=2,X=-2,mi=-3,it=-4,On=-5,jt=8,xi=1,Vt=2,$t=3,Ai=4,ei=5,ti=6,ii=7,ni=8,ri=9,oi=10,ue=11,iA=12,Ve=13,si=14,$e=15,gi=16,ai=17,Ii=18,Ci=19,le=20,de=21,Bi=22,Qi=23,Ei=24,ci=25,fi=26,At=27,hi=28,li=29,U=30,nt=31,Zn=32,Xn=852,zn=592;function di(t){return(t>>>24&255)+(t>>>8&65280)+((t&65280)<<8)+((t&255)<<24)}function Wn(){this.mode=0,this.last=!1,this.wrap=0,this.havedict=!1,this.flags=0,this.dmax=0,this.check=0,this.total=0,this.head=null,this.wbits=0,this.wsize=0,this.whave=0,this.wnext=0,this.window=null,this.hold=0,this.bits=0,this.length=0,this.offset=0,this.extra=0,this.lencode=null,this.distcode=null,this.lenbits=0,this.distbits=0,this.ncode=0,this.nlen=0,this.ndist=0,this.have=0,this.next=null,this.lens=gA(320),this.work=gA(288),this.lendyn=null,this.distdyn=null,this.sane=0,this.back=0,this.was=0}function jn(t){var e;return!t||!t.state?X:(e=t.state,t.total_in=t.total_out=e.total=0,t.msg="",e.wrap&&(t.adler=e.wrap&1),e.mode=xi,e.last=0,e.havedict=0,e.dmax=32768,e.head=null,e.hold=0,e.bits=0,e.lencode=e.lendyn=dA(Xn),e.distcode=e.distdyn=dA(zn),e.sane=1,e.back=-1,wA)}function Vn(t){var e;return!t||!t.state?X:(e=t.state,e.wsize=0,e.whave=0,e.wnext=0,jn(t))}function $n(t,e){var A,i;return!t||!t.state||(i=t.state,e<0?(A=0,e=-e):(A=(e>>4)+1,e<48&&(e&=15)),e&&(e<8||e>15))?X:(i.window!==null&&i.wbits!==e&&(i.window=null),i.wrap=A,i.wbits=e,Vn(t))}function yi(t,e){var A,i;return t?(i=new Wn,t.state=i,i.window=null,A=$n(t,e),A!==wA&&(t.state=null),A):X}var ui=!0,et,tt;function Ar(t){if(ui){var e;for(et=dA(512),tt=dA(32),e=0;e<144;)t.lens[e++]=8;for(;e<256;)t.lens[e++]=9;for(;e<280;)t.lens[e++]=7;for(;e<288;)t.lens[e++]=8;for(uA(wi,t.lens,0,288,et,0,t.work,{bits:9}),e=0;e<32;)t.lens[e++]=5;uA(Di,t.lens,0,32,tt,0,t.work,{bits:5}),ui=!1}t.lencode=et,t.lenbits=9,t.distcode=tt,t.distbits=5}function Ni(t,e,A,i){var n,r=t.state;return r.window===null&&(r.wsize=1<<r.wbits,r.wnext=0,r.whave=0,r.window=tA(r.wsize)),i>=r.wsize?(AA(r.window,e,A-r.wsize,r.wsize,0),r.wnext=0,r.whave=r.wsize):(n=r.wsize-r.wnext,n>i&&(n=i),AA(r.window,e,A-i,n,r.wnext),i-=n,i?(AA(r.window,e,A-i,i,0),r.wnext=i,r.whave=r.wsize):(r.wnext+=n,r.wnext===r.wsize&&(r.wnext=0),r.whave<r.wsize&&(r.whave+=n))),0}function ki(t,e){var A,i,n,r,o,s,I,g,a,E,B,C,f,h,c=0,l,d,u,Q,m,N,w,x,p=tA(4),k,y,F=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];if(!t||!t.state||!t.output||!t.input&&t.avail_in!==0)return X;A=t.state,A.mode===iA&&(A.mode=Ve),o=t.next_out,n=t.output,I=t.avail_out,r=t.next_in,i=t.input,s=t.avail_in,g=A.hold,a=A.bits,E=s,B=I,x=wA;A:for(;;)switch(A.mode){case xi:if(A.wrap===0){A.mode=Ve;break}for(;a<16;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if(A.wrap&2&&g===35615){A.check=0,p[0]=g&255,p[1]=g>>>8&255,A.check=Z(A.check,p,2,0),g=0,a=0,A.mode=Vt;break}if(A.flags=0,A.head&&(A.head.done=!1),!(A.wrap&1)||(((g&255)<<8)+(g>>8))%31){t.msg="incorrect header check",A.mode=U;break}if((g&15)!==jt){t.msg="unknown compression method",A.mode=U;break}if(g>>>=4,a-=4,w=(g&15)+8,A.wbits===0)A.wbits=w;else if(w>A.wbits){t.msg="invalid window size",A.mode=U;break}A.dmax=1<<w,t.adler=A.check=1,A.mode=g&512?oi:iA,g=0,a=0;break;case Vt:for(;a<16;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if(A.flags=g,(A.flags&255)!==jt){t.msg="unknown compression method",A.mode=U;break}if(A.flags&57344){t.msg="unknown header flags set",A.mode=U;break}A.head&&(A.head.text=g>>8&1),A.flags&512&&(p[0]=g&255,p[1]=g>>>8&255,A.check=Z(A.check,p,2,0)),g=0,a=0,A.mode=$t;case $t:for(;a<32;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}A.head&&(A.head.time=g),A.flags&512&&(p[0]=g&255,p[1]=g>>>8&255,p[2]=g>>>16&255,p[3]=g>>>24&255,A.check=Z(A.check,p,4,0)),g=0,a=0,A.mode=Ai;case Ai:for(;a<16;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}A.head&&(A.head.xflags=g&255,A.head.os=g>>8),A.flags&512&&(p[0]=g&255,p[1]=g>>>8&255,A.check=Z(A.check,p,2,0)),g=0,a=0,A.mode=ei;case ei:if(A.flags&1024){for(;a<16;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}A.length=g,A.head&&(A.head.extra_len=g),A.flags&512&&(p[0]=g&255,p[1]=g>>>8&255,A.check=Z(A.check,p,2,0)),g=0,a=0}else A.head&&(A.head.extra=null);A.mode=ti;case ti:if(A.flags&1024&&(C=A.length,C>s&&(C=s),C&&(A.head&&(w=A.head.extra_len-A.length,A.head.extra||(A.head.extra=new Array(A.head.extra_len)),AA(A.head.extra,i,r,C,w)),A.flags&512&&(A.check=Z(A.check,i,C,r)),s-=C,r+=C,A.length-=C),A.length))break A;A.length=0,A.mode=ii;case ii:if(A.flags&2048){if(s===0)break A;C=0;do w=i[r+C++],A.head&&w&&A.length<65536&&(A.head.name+=String.fromCharCode(w));while(w&&C<s);if(A.flags&512&&(A.check=Z(A.check,i,C,r)),s-=C,r+=C,w)break A}else A.head&&(A.head.name=null);A.length=0,A.mode=ni;case ni:if(A.flags&4096){if(s===0)break A;C=0;do w=i[r+C++],A.head&&w&&A.length<65536&&(A.head.comment+=String.fromCharCode(w));while(w&&C<s);if(A.flags&512&&(A.check=Z(A.check,i,C,r)),s-=C,r+=C,w)break A}else A.head&&(A.head.comment=null);A.mode=ri;case ri:if(A.flags&512){for(;a<16;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if(g!==(A.check&65535)){t.msg="header crc mismatch",A.mode=U;break}g=0,a=0}A.head&&(A.head.hcrc=A.flags>>9&1,A.head.done=!0),t.adler=A.check=0,A.mode=iA;break;case oi:for(;a<32;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}t.adler=A.check=di(g),g=0,a=0,A.mode=ue;case ue:if(A.havedict===0)return t.next_out=o,t.avail_out=I,t.next_in=r,t.avail_in=s,A.hold=g,A.bits=a,Pn;t.adler=A.check=1,A.mode=iA;case iA:if(e===Kn||e===he)break A;case Ve:if(A.last){g>>>=a&7,a-=a&7,A.mode=At;break}for(;a<3;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}switch(A.last=g&1,g>>>=1,a-=1,g&3){case 0:A.mode=si;break;case 1:if(Ar(A),A.mode=le,e===he){g>>>=2,a-=2;break A}break;case 2:A.mode=ai;break;case 3:t.msg="invalid block type",A.mode=U}g>>>=2,a-=2;break;case si:for(g>>>=a&7,a-=a&7;a<32;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if((g&65535)!==(g>>>16^65535)){t.msg="invalid stored block lengths",A.mode=U;break}if(A.length=g&65535,g=0,a=0,A.mode=$e,e===he)break A;case $e:A.mode=gi;case gi:if(C=A.length,C){if(C>s&&(C=s),C>I&&(C=I),C===0)break A;AA(n,i,r,C,o),s-=C,r+=C,I-=C,o+=C,A.length-=C;break}A.mode=iA;break;case ai:for(;a<14;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if(A.nlen=(g&31)+257,g>>>=5,a-=5,A.ndist=(g&31)+1,g>>>=5,a-=5,A.ncode=(g&15)+4,g>>>=4,a-=4,A.nlen>286||A.ndist>30){t.msg="too many length or distance symbols",A.mode=U;break}A.have=0,A.mode=Ii;case Ii:for(;A.have<A.ncode;){for(;a<3;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}A.lens[F[A.have++]]=g&7,g>>>=3,a-=3}for(;A.have<19;)A.lens[F[A.have++]]=0;if(A.lencode=A.lendyn,A.lenbits=7,k={bits:A.lenbits},x=uA(Tn,A.lens,0,19,A.lencode,0,A.work,k),A.lenbits=k.bits,x){t.msg="invalid code lengths set",A.mode=U;break}A.have=0,A.mode=Ci;case Ci:for(;A.have<A.nlen+A.ndist;){for(;c=A.lencode[g&(1<<A.lenbits)-1],l=c>>>24,d=c>>>16&255,u=c&65535,!(l<=a);){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if(u<16)g>>>=l,a-=l,A.lens[A.have++]=u;else{if(u===16){for(y=l+2;a<y;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if(g>>>=l,a-=l,A.have===0){t.msg="invalid bit length repeat",A.mode=U;break}w=A.lens[A.have-1],C=3+(g&3),g>>>=2,a-=2}else if(u===17){for(y=l+3;a<y;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}g>>>=l,a-=l,w=0,C=3+(g&7),g>>>=3,a-=3}else{for(y=l+7;a<y;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}g>>>=l,a-=l,w=0,C=11+(g&127),g>>>=7,a-=7}if(A.have+C>A.nlen+A.ndist){t.msg="invalid bit length repeat",A.mode=U;break}for(;C--;)A.lens[A.have++]=w}}if(A.mode===U)break;if(A.lens[256]===0){t.msg="invalid code -- missing end-of-block",A.mode=U;break}if(A.lenbits=9,k={bits:A.lenbits},x=uA(wi,A.lens,0,A.nlen,A.lencode,0,A.work,k),A.lenbits=k.bits,x){t.msg="invalid literal/lengths set",A.mode=U;break}if(A.distbits=6,A.distcode=A.distdyn,k={bits:A.distbits},x=uA(Di,A.lens,A.nlen,A.ndist,A.distcode,0,A.work,k),A.distbits=k.bits,x){t.msg="invalid distances set",A.mode=U;break}if(A.mode=le,e===he)break A;case le:A.mode=de;case de:if(s>=6&&I>=258){t.next_out=o,t.avail_out=I,t.next_in=r,t.avail_in=s,A.hold=g,A.bits=a,We(t,B),o=t.next_out,n=t.output,I=t.avail_out,r=t.next_in,i=t.input,s=t.avail_in,g=A.hold,a=A.bits,A.mode===iA&&(A.back=-1);break}for(A.back=0;c=A.lencode[g&(1<<A.lenbits)-1],l=c>>>24,d=c>>>16&255,u=c&65535,!(l<=a);){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if(d&&(d&240)===0){for(Q=l,m=d,N=u;c=A.lencode[N+((g&(1<<Q+m)-1)>>Q)],l=c>>>24,d=c>>>16&255,u=c&65535,!(Q+l<=a);){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}g>>>=Q,a-=Q,A.back+=Q}if(g>>>=l,a-=l,A.back+=l,A.length=u,d===0){A.mode=fi;break}if(d&32){A.back=-1,A.mode=iA;break}if(d&64){t.msg="invalid literal/length code",A.mode=U;break}A.extra=d&15,A.mode=Bi;case Bi:if(A.extra){for(y=A.extra;a<y;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}A.length+=g&(1<<A.extra)-1,g>>>=A.extra,a-=A.extra,A.back+=A.extra}A.was=A.length,A.mode=Qi;case Qi:for(;c=A.distcode[g&(1<<A.distbits)-1],l=c>>>24,d=c>>>16&255,u=c&65535,!(l<=a);){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if((d&240)===0){for(Q=l,m=d,N=u;c=A.distcode[N+((g&(1<<Q+m)-1)>>Q)],l=c>>>24,d=c>>>16&255,u=c&65535,!(Q+l<=a);){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}g>>>=Q,a-=Q,A.back+=Q}if(g>>>=l,a-=l,A.back+=l,d&64){t.msg="invalid distance code",A.mode=U;break}A.offset=u,A.extra=d&15,A.mode=Ei;case Ei:if(A.extra){for(y=A.extra;a<y;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}A.offset+=g&(1<<A.extra)-1,g>>>=A.extra,a-=A.extra,A.back+=A.extra}if(A.offset>A.dmax){t.msg="invalid distance too far back",A.mode=U;break}A.mode=ci;case ci:if(I===0)break A;if(C=B-I,A.offset>C){if(C=A.offset-C,C>A.whave&&A.sane){t.msg="invalid distance too far back",A.mode=U;break}C>A.wnext?(C-=A.wnext,f=A.wsize-C):f=A.wnext-C,C>A.length&&(C=A.length),h=A.window}else h=n,f=o-A.offset,C=A.length;C>I&&(C=I),I-=C,A.length-=C;do n[o++]=h[f++];while(--C);A.length===0&&(A.mode=de);break;case fi:if(I===0)break A;n[o++]=A.length,I--,A.mode=de;break;case At:if(A.wrap){for(;a<32;){if(s===0)break A;s--,g|=i[r++]<<a,a+=8}if(B-=I,t.total_out+=B,A.total+=B,B&&(t.adler=A.check=A.flags?Z(A.check,n,B,o-B):XA(A.check,n,B,o-B)),B=I,(A.flags?g:di(g))!==A.check){t.msg="incorrect data check",A.mode=U;break}g=0,a=0}A.mode=hi;case hi:if(A.wrap&&A.flags){for(;a<32;){if(s===0)break A;s--,g+=i[r++]<<a,a+=8}if(g!==(A.total&4294967295)){t.msg="incorrect length check",A.mode=U;break}g=0,a=0}A.mode=li;case li:x=qn;break A;case U:x=mi;break A;case nt:return it;case Zn:default:return X}return t.next_out=o,t.avail_out=I,t.next_in=r,t.avail_in=s,A.hold=g,A.bits=a,(A.wsize||B!==t.avail_out&&A.mode<U&&(A.mode<At||e!==Wt))&&Ni(t,t.output,t.next_out,B-t.avail_out)?(A.mode=nt,it):(E-=t.avail_in,B-=t.avail_out,t.total_in+=E,t.total_out+=B,A.total+=B,A.wrap&&B&&(t.adler=A.check=A.flags?Z(A.check,n,B,t.next_out-B):XA(A.check,n,B,t.next_out-B)),t.data_type=A.bits+(A.last?64:0)+(A.mode===iA?128:0)+(A.mode===le||A.mode===$e?256:0),(E===0&&B===0||e===Wt)&&x===wA&&(x=On),x)}function pi(t){if(!t||!t.state)return X;var e=t.state;return e.window&&(e.window=null),t.state=null,wA}function _i(t,e){var A;return!t||!t.state||(A=t.state,(A.wrap&2)===0)?X:(A.head=e,e.done=!1,wA)}function rt(t,e){var A=e.length,i,n,r;return!t||!t.state||(i=t.state,i.wrap!==0&&i.mode!==ue)?X:i.mode===ue&&(n=1,n=XA(n,e,A,0),n!==i.check)?mi:(r=Ni(t,e,A,A),r?(i.mode=nt,it):(i.havedict=1,wA))}var ot={2:"need dictionary",1:"stream end",0:"","-1":"file error","-2":"stream error","-3":"data error","-4":"insufficient memory","-5":"buffer error","-6":"incompatible version"};function st(){this.input=null,this.next_in=0,this.avail_in=0,this.total_in=0,this.output=null,this.next_out=0,this.avail_out=0,this.total_out=0,this.msg="",this.state=null,this.data_type=2,this.adler=0}var gt=Object.prototype.toString,we=class t{constructor(e){if(!(this instanceof t))return new t(e);this.options=vt({chunkSize:16384,windowBits:0,to:""},e||{});var A=this.options;A.raw&&A.windowBits>=0&&A.windowBits<16&&(A.windowBits=-A.windowBits,A.windowBits===0&&(A.windowBits=-15)),A.windowBits>=0&&A.windowBits<16&&!(e&&e.windowBits)&&(A.windowBits+=32),A.windowBits>15&&A.windowBits<48&&(A.windowBits&15)===0&&(A.windowBits|=15),this.err=0,this.msg="",this.ended=!1,this.chunks=[],this.strm=new st,this.strm.avail_out=0;var i=yi(this.strm,A.windowBits);if(i!==sA)throw new Error(ot[i]);if(this.header=new ze,_i(this.strm,this.header),A.dictionary&&(typeof A.dictionary=="string"?A.dictionary=Xe(A.dictionary):gt.call(A.dictionary)==="[object ArrayBuffer]"&&(A.dictionary=new Uint8Array(A.dictionary)),A.raw&&(i=rt(this.strm,A.dictionary),i!==sA)))throw new Error(ot[i])}push(e,A){var i=this.strm,n=this.options.chunkSize,r=this.options.dictionary,o,s,I,g,a,E,B=!1;if(this.ended)return!1;s=A===~~A?A:A===!0?qA:Pe,typeof e=="string"?i.input=Tt(e):gt.call(e)==="[object ArrayBuffer]"?i.input=new Uint8Array(e):i.input=e,i.next_in=0,i.avail_in=i.input.length;do{if(i.avail_out===0&&(i.output=tA(n),i.next_out=0,i.avail_out=n),o=ki(i,Pe),o===Lt&&r&&(typeof r=="string"?E=Xe(r):gt.call(r)==="[object ArrayBuffer]"?E=new Uint8Array(r):E=r,o=rt(this.strm,E)),o===Ut&&B===!0&&(o=sA,B=!1),o!==PA&&o!==sA)return this.onEnd(o),this.ended=!0,!1;i.next_out&&(i.avail_out===0||o===PA||i.avail_in===0&&(s===qA||s===Oe))&&(this.options.to==="string"?(I=qt(i.output,i.next_out),g=i.next_out-I,a=Kt(i.output,I),i.next_out=g,i.avail_out=n-g,g&&AA(i.output,i.output,I,g,0),this.onData(a)):this.onData(ce(i.output,i.next_out))),i.avail_in===0&&i.avail_out===0&&(B=!0)}while((i.avail_in>0||i.avail_out===0)&&o!==PA);return o===PA&&(s=qA),s===qA?(o=pi(this.strm),this.onEnd(o),this.ended=!0,o===sA):(s===Oe&&(this.onEnd(sA),i.avail_out=0),!0)}onData(e){this.chunks.push(e)}onEnd(e){e===sA&&(this.options.to==="string"?this.result=this.chunks.join(""):this.result=Ee(this.chunks)),this.chunks=[],this.err=e,this.msg=this.strm.msg}};var er=18,Fi=8,bi=er+Fi;function MA(t,e,A){let i=[],n=0,r=e;for(;n+bi<=t.length&&!(t[n]!==31||t[n+1]!==139||t[n+2]!==8||t[n+3]!==4||t[n+10]!==6||t[n+12]!==66||t[n+13]!==67);){let o=(t[n+16]|t[n+17]<<8)+1;if(o<bi||n+o>t.length)break;let s=n+o-Fi,I=(t[s+4]|t[s+5]<<8|t[s+6]<<16|t[s+7]<<24)>>>0;if(I>65536||(i.push({inputOffset:n,compressedSize:o,decompressedSize:I,filePosition:r}),r>=A))break;n+=o,r+=o}return i}var aA={};aA.d=(t,e)=>{if(Array.isArray(e))for(var A=0;A<e.length;){var i=e[A++],n=e[A++];aA.o(t,i)?n===0&&A++:n===0?Object.defineProperty(t,i,{enumerable:!0,value:e[A++]}):Object.defineProperty(t,i,{enumerable:!0,get:n})}else for(var i in e)aA.o(e,i)&&!aA.o(t,i)&&Object.defineProperty(t,i,{enumerable:!0,get:e[i]})};aA.o=(t,e)=>Object.prototype.hasOwnProperty.call(t,e);aA.r=t=>{Symbol.toStringTag&&Object.defineProperty(t,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(t,"__esModule",{value:!0})};var Ct={};aA.r(Ct);aA.d(Ct,{ChunkSliceResult:()=>LA,__wbg_Error_92b29b0548f8b746:()=>ir,__wbg___wbindgen_throw_344f42d3211c4765:()=>nr,__wbg_set_wasm:()=>Yi,decompress_all:()=>Gi,decompress_chunk_slice:()=>Mi});var tr="data:application/wasm;base64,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ADcCCCABQQhqQcCTwAAgACgCCEEBQQAQFQALLAIBfwF+IwBBEGsiASQAIAApAgAhAiABIAA2AgwgASACNwIEIAFBBGoQYwALIwEBfyMAQRBrIgIkACACIAE2AgwgAiAANgIIIAJBCGoQYgALJQEBfwJAQbyIwAAQKCIARQ0AIAAPC0Hwh8AAQTpBrIjAABA1AAsgAAJAIAEoAgBFDQAgAEGIlsAANgIEIAAgATYCAA8LAAseAQF/AkAgACgCACICRQ0AIAEgAiAAKAIEEEkPCwALGwEBfxBnIABBBGpBBBBVIgEgADYCACABQQRqCx4BAX8CQCAAKAIAIgFBAUgNACAAKAIEIAFBARBPCwseACAAKAIAIAAoAgRBACgCoJ1AIgBBBCAAGxEEAAALHAEBfwJAIAAoAgAiAUUNACAAKAIEIAFBARBPCwsXAAJAIAFBCUkNACABIAAQDg8LIAAQAgsVACAAQXxqIgAgACgCAEEEakEEEE8LFAACQCAARQ0AIAAgARBcAAsQUgALEQAgACABQQF0QQFyIAIQLgALEgACQCABRQ0AIAAgASACEE8LCxIAIAAgASACIAMgBEEAIAUQAwsVAAJAIABFDQAgACAAKAKoWhECAAsLGgAgAEEAKQLElEA3AgggAEEAKQK8lEA3AgALGgAgAEEAKQK0lEA3AgggAEEAKQKslEA3AgALFgAgACgCACABIAIgACgCBCgCDBEHAAsNACAAIAEgAiADEAYPCxQAQQAgADYC9JxAQQBBATYC8JxACxMAIABBiJbAADYCBCAAIAE2AgALEAAgASAAKAIAIAAoAgQQSQsQACABIAAoAgAgACgCBBALCwsAIAAgASACECcPCwoAIAAgARBmGgALDwAgAEHck8AAIAEgAhAMCxEAQeCWwABBI0H0lsAAEC4ACw4AQcyYwABBMyAAEC4ACwsAIAAjAGokACMACwkAIAAgARBADwsJACAAIAEQKw8LCQAgACABEF4ACwwAQeeFwABBGxBXAAsNAEGChsAAQc8AEFcACwkAIAEgABA4AAsMACAAIAEpAgA3AwALCQAgASAAEFoACw0AIAFB5ZjAAEEYEAsLCAAgACABEAALCAAgACABEAELCQAgACgCABBGCwcAIAAQNgALBwAgABA+AAsHACAAECMACwsAQQBBAToAtJ1ACwkAIABBADYCAAsFABBoAAsDAA8LAwAACwIACwv0HAIAQYCAwAAL/RgWc2xpY2UgaW5kZXggc3RhcnRzIGF0IMANIGJ1dCBlbmRzIGF0IMAAEnJhbmdlIHN0YXJ0IGluZGV4IMAiIG91dCBvZiByYW5nZSBmb3Igc2xpY2Ugb2YgbGVuZ3RoIMAAEHJhbmdlIGVuZCBpbmRleCDAIiBvdXQgb2YgcmFuZ2UgZm9yIHNsaWNlIG9mIGxlbmd0aCDAAC9ydXN0Yy9iOTQwMDg0ZDdlYjZhMjk5ZWI0YmZlYjhlMzQ5MDFiYzA1MWU3YWM0L2xpYnJhcnkvc3RkL3NyYy9zeXMvc3luYy9yd2xvY2svbm9fdGhyZWFkcy5ycwAvY2FyZ28vcmVnaXN0cnkvc3JjL2luZGV4LmNyYXRlcy5pby0xOTQ5Y2Y4YzZiNWI1NTdmL3dhc20tYmluZGdlbi0wLjIuMTI2L3NyYy9leHRlcm5yZWYucnMAL3J1c3RjL2I5NDAwODRkN2ViNmEyOTllYjRiZmViOGUzNDkwMWJjMDUxZTdhYzQvbGlicmFyeS9hbGxvYy9zcmMvcmF3X3ZlYy9tb2QucnMAL3J1c3QvZGVwcy9kbG1hbGxvYy0wLjIuMTQvc3JjL2RsbWFsbG9jLnJzAC9jYXJnby9yZWdpc3RyeS9zcmMvaW5kZXguY3JhdGVzLmlvLTE5NDljZjhjNmI1YjU1N2YvbGliZGVmbGF0ZXItMS4yNS4yL3NyYy9saWIucnMAFQIQAAoAAAAcAAAAJAAAABUCEAAKAAAAwgAAACkAAAAVAhAACgAAALYAAAAnAAAAFQIQAAoAAABxAAAAHAAAABUCEAAKAAAAbQAAAEEAAABkZWNvbXByZXNzaW9uIGZhaWxlZGludmFsaWQgYmd6ZiBoZWFkZXIAFQIQAAoAAABMAAAAPQAAAGF0dGVtcHRlZCB0byB0YWtlIG93bmVyc2hpcCBvZiBSdXN0IHZhbHVlIHdoaWxlIGl0IHdhcyBib3Jyb3dlZG51bGwgcG9pbnRlciBwYXNzZWQgdG8gcnVzdHJlY3Vyc2l2ZSB1c2Ugb2YgYW4gb2JqZWN0IGRldGVjdGVkIHdoaWNoIHdvdWxkIGxlYWQgdG8gdW5zYWZlIGFsaWFzaW5nIGluIHJ1c3QAAAD2ABAAWgAAAIQAAAARAAAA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",LA=class t{static __wrap(e){let A=Object.create(t.prototype);return A.__wbg_ptr=e,Si.register(A,A.__wbg_ptr,A),A}__destroy_into_raw(){let e=this.__wbg_ptr;return this.__wbg_ptr=0,Si.unregister(this),e}free(){let e=this.__destroy_into_raw();M.__wbg_chunksliceresult_free(e,0)}take_buffer(){try{let n=M.__wbindgen_add_to_stack_pointer(-16);M.chunksliceresult_take_buffer(n,this.__wbg_ptr);var e=O().getInt32(n+0,!0),A=O().getInt32(n+4,!0),i=Ji(e,A).slice();return M.__wbindgen_export(e,A*1,1),i}finally{M.__wbindgen_add_to_stack_pointer(16)}}take_cpositions(){try{let n=M.__wbindgen_add_to_stack_pointer(-16);M.chunksliceresult_take_cpositions(n,this.__wbg_ptr);var e=O().getInt32(n+0,!0),A=O().getInt32(n+4,!0),i=Ri(e,A).slice();return M.__wbindgen_export(e,A*8,8),i}finally{M.__wbindgen_add_to_stack_pointer(16)}}take_dpositions(){try{let n=M.__wbindgen_add_to_stack_pointer(-16);M.chunksliceresult_take_dpositions(n,this.__wbg_ptr);var e=O().getInt32(n+0,!0),A=O().getInt32(n+4,!0),i=Ri(e,A).slice();return M.__wbindgen_export(e,A*8,8),i}finally{M.__wbindgen_add_to_stack_pointer(16)}}};Symbol.dispose&&(LA.prototype[Symbol.dispose]=LA.prototype.free);function Gi(t){try{let o=M.__wbindgen_add_to_stack_pointer(-16),s=Ui(t,M.__wbindgen_export2),I=Qt;M.decompress_all(o,s,I);var e=O().getInt32(o+0,!0),A=O().getInt32(o+4,!0),i=O().getInt32(o+8,!0),n=O().getInt32(o+12,!0);if(n)throw vi(i);var r=Ji(e,A).slice();return M.__wbindgen_export(e,A*1,1),r}finally{M.__wbindgen_add_to_stack_pointer(16)}}function Mi(t,e,A,i,n){try{let I=M.__wbindgen_add_to_stack_pointer(-16),g=Ui(t,M.__wbindgen_export2),a=Qt;M.decompress_chunk_slice(I,g,a,e,A,i,n);var r=O().getInt32(I+0,!0),o=O().getInt32(I+4,!0),s=O().getInt32(I+8,!0);if(s)throw vi(o);return LA.__wrap(r)}finally{M.__wbindgen_add_to_stack_pointer(16)}}function ir(t,e){let A=Error(Li(t,e));return rr(A)}function nr(t,e){throw new Error(Li(t,e))}var Si=typeof FinalizationRegistry>"u"?{register:()=>{},unregister:()=>{}}:new FinalizationRegistry(t=>M.__wbg_chunksliceresult_free(t,1));function rr(t){zA===nA.length&&nA.push(nA.length+1);let e=zA;return zA=nA[e],nA[e]=t,e}function or(t){t<1028||(nA[t]=zA,zA=t)}function Ri(t,e){return t=t>>>0,sr().subarray(t/8,t/8+e)}function Ji(t,e){return t=t>>>0,Bt().subarray(t/1,t/1+e)}var JA=null;function O(){return(JA===null||JA.buffer.detached===!0||JA.buffer.detached===void 0&&JA.buffer!==M.memory.buffer)&&(JA=new DataView(M.memory.buffer)),JA}var De=null;function sr(){return(De===null||De.byteLength===0)&&(De=new Float64Array(M.memory.buffer)),De}function Li(t,e){return Ir(t>>>0,e)}var me=null;function Bt(){return(me===null||me.byteLength===0)&&(me=new Uint8Array(M.memory.buffer)),me}function gr(t){return nA[t]}var nA=new Array(1024).fill(void 0);nA.push(void 0,null,!0,!1);var zA=nA.length;function Ui(t,e){let A=e(t.length*1,1)>>>0;return Bt().set(t,A/1),Qt=t.length,A}function vi(t){let e=gr(t);return or(t),e}var ye=new TextDecoder("utf-8",{ignoreBOM:!0,fatal:!0});ye.decode();var ar=2146435072,It=0;function Ir(t,e){return It+=e,It>=ar&&(ye=new TextDecoder("utf-8",{ignoreBOM:!0,fatal:!0}),ye.decode(),It=e),ye.decode(Bt().subarray(t,t+e).slice())}var Qt=0,M;function Yi(t){M=t}var DA=null,xe=null;async function Ne(){return DA||(xe||(xe=(async()=>{let e=await(await fetch(tr)).arrayBuffer(),{instance:A}=await WebAssembly.instantiate(e,{"./bgzf_wasm_bg.js":Ct});return DA=A.exports,Yi(DA),DA})().catch(t=>{throw xe=null,t})),xe)}async function ke(t){return DA||await Ne(),Gi(t)}async function Hi(t,e,A,i,n){DA||await Ne();let r=Mi(t,e,A,i,n),o=r.take_buffer(),s=r.take_cpositions(),I=r.take_dpositions();return r.free(),{buffer:o,cpositions:s,dpositions:I}}var pe=8*1024*1024;function Et(t){let e=0;for(let A of t)e+=A.compressedSize+A.decompressedSize;return e}function Cr(t,e=0,A=t.length){let i=[],n=e,r=0;for(let o=e;o<A;o++){let s=t[o],I=s.compressedSize+s.decompressedSize;o>n&&r+I>pe&&(i.push([n,o]),n=o,r=0),r+=I}return n<A&&i.push([n,A]),i}function Br(t,e,A){let i=t[e],n=t[A-1];return{inputOffset:i.inputOffset,inputLength:n.inputOffset+n.compressedSize-i.inputOffset}}function ct(t,e){let A=e.at(-1);return t.subarray(0,A?A.inputOffset+A.compressedSize:65536)}var Qr={decompress_all:3,__wbindgen_add_to_stack_pointer:1,__wbindgen_export:3,__wbindgen_export2:2};function Er(t){return Object.entries(Qr).every(([A,i])=>{let n=t[A];return typeof n=="function"&&n.length===i})&&t.memory instanceof WebAssembly.Memory?t:void 0}async function cr(t,e,A){let i=Er(await Ne());if(i){let r=i.__wbindgen_add_to_stack_pointer(-16);try{let o=i.__wbindgen_export2(t.length,1)>>>0;new Uint8Array(i.memory.buffer).set(t,o),i.decompress_all(r,o,t.length);let s=new DataView(i.memory.buffer);if(s.getInt32(r+12,!0)===0){let I=s.getUint32(r,!0),g=s.getUint32(r+4,!0);return e.set(new Uint8Array(i.memory.buffer,I,g),A),i.__wbindgen_export(I,g,1),g}}finally{i.__wbindgen_add_to_stack_pointer(16)}}let n=await ke(t);return e.set(n,A),n.length}function fr(t,e,A,i,n){let r=0;for(let o=A;o<i;o++){let s=e[o].decompressedSize;n[o]=t.subarray(r,r+s),r+=s}}async function ft(t,e){let A=0;for(let r of e)A+=r.decompressedSize;let i=new Uint8Array(A),n=0;for(let[r,o]of Cr(e)){let{inputOffset:s,inputLength:I}=Br(e,r,o);n+=await cr(t.subarray(s,s+I),i,n)}return i}async function Ti(t,e){let A=new Array(e.length);return fr(await ft(t,e),e,0,e.length,A),{blocks:A}}function Ki(t){let e=0;for(let n of t)e+=n.length;let A=new Uint8Array(e),i=0;for(let n of t)A.set(n,i),i+=n.length;return A}var hr=26;function ht(t){return t[0]===31&&t[1]===139}function lr(t){return t.length>=hr&&ht(t)&&t[2]===8&&t[3]===4&&t[10]===6&&t[12]===66&&t[13]===67}function Oi(t){return t instanceof Error?t.message:`${t}`}function qi(t){let e=[],A=0;for(;A<t.length&&ht(t.subarray(A));){let i=new we(void 0);if(i.push(t.subarray(A),!1),i.err)throw new Error(`problem decompressing gzip: ${i.msg||`zlib error ${i.err}`}`);if(!i.ended)throw new Error("problem decompressing gzip: unexpected end of file");e.push(i.result),A+=i.strm.next_in}return e.length===1?e[0]:Ki(e)}async function Pi(t){if(typeof DecompressionStream<"u")try{let e=new Blob([t]).stream().pipeThrough(new DecompressionStream("gzip"));return new Uint8Array(await new Response(e).arrayBuffer())}catch{return qi(t)}return qi(t)}function Zi(t){return Oi(t).includes("invalid gzip header")?new Error("problem decompressing block: incorrect gzip header check",{cause:t}):t}async function IA(t){if(t.length===0)return new Uint8Array(0);if(!lr(t)){if(ht(t))return Pi(t);throw new Error("problem decompressing block: not a valid bgzf or gzip block")}let e=MA(t,0,1/0);try{return Et(e)>pe?await ft(t,e):await ke(ct(t,e))}catch(A){if(Oi(A).includes("invalid bgzf header"))return Pi(t);throw Zi(A)}}function dr(t,e,A,i){let n=[],r=[],o=[],s=A.dataPosition;for(let I=0;I<t.length;I++){let g=t[I],a=e[I],E=a.filePosition>=i.blockPosition;n.push(a.filePosition),r.push(s);let B=I===0?A.dataPosition:0,C=E?Math.min(i.dataPosition+1,g.length):g.length;if(B<C&&o.push(g.subarray(B,C)),s+=Math.max(0,g.length-B),E){n.push(a.filePosition+a.compressedSize),r.push(s);break}}return{slices:o,cpositions:Float64Array.from(n),dpositions:Float64Array.from(r)}}function ur(t){let e=[],A;for(let i of t)A?.buffer===i.buffer&&A.byteOffset+A.length===i.byteOffset?A=new Uint8Array(A.buffer,A.byteOffset,A.length+i.length):(A&&e.push(A),A=i);return A&&e.push(A),e}async function lt(t,e,A){let{minv:i,maxv:n}=e,r=MA(t,i.blockPosition,n.blockPosition),o=await Dr(t,r,A);if(o){let{slices:a,cpositions:E,dpositions:B}=dr(o,r,i,n);return{segments:ur(a),cpositions:E,dpositions:B}}let{buffer:s,cpositions:I,dpositions:g}=await mr(t,r,e);return{segments:[s],cpositions:I,dpositions:g}}var _e=4e5;function wr(t){let e=0;for(let A of t)e+=A.decompressedSize;return e}async function Dr(t,e,A){if(A&&wr(e)>=_e)return(await A.decompressBlocks(t,e)).blocks;if(Et(e)>pe)return(await Ti(t,e)).blocks}async function mr(t,e,{minv:A,maxv:i}){try{let n=await Hi(ct(t,e),A.blockPosition,A.dataPosition,i.blockPosition,i.dataPosition);return{buffer:n.buffer,cpositions:n.cpositions,dpositions:n.dpositions}}catch(n){throw Zi(n)}}var xr=21582659,yr=38359875,Nr=new EA(0,0);function kr(t,e){return t*2**e}function Xi(t,e){return Math.floor(t/2**e)}var WA=class extends hA{constructor(){super(...arguments);D(this,"maxBinNumber",0);D(this,"depth",0);D(this,"minShift",0)}async indexCov(){return[]}parseAuxData(A,i){let n=new DataView(A.buffer,A.byteOffset,A.byteLength),r=n.getUint32(i,!0),o=r&65536?"zero-based-half-open":"1-based-closed",s=["generic","SAM","VCF"][r&15];if(!s)throw new Error(`invalid Tabix preset format flags ${r}`);let I={ref:n.getInt32(i+4,!0),start:n.getInt32(i+8,!0),end:n.getInt32(i+12,!0)},g=n.getInt32(i+16,!0),a=g?String.fromCharCode(g):"",E=n.getInt32(i+20,!0),B=n.getInt32(i+24,!0);return{columnNumbers:I,coordinateType:o,metaValue:g,metaChar:a,skipLines:E,format:s,formatFlags:r,...Gt(A.subarray(i+28,i+28+B),this.renameRefSeq)}}async _parse(A){let i=await this.filehandle.readFile(A),n=await IA(i),r=new DataView(n.buffer,n.byteOffset,n.byteLength),o=r.getUint32(0,!0);if(o!==xr&&o!==yr)throw new Error(`Not a CSI file ${o}`);this.minShift=r.getInt32(4,!0),this.depth=r.getInt32(8,!0),this.maxBinNumber=(8**(this.depth+1)-1)/7;let s=this.maxBinNumber,I=r.getInt32(12,!0),g=I>=30?this.parseAuxData(n,16):void 0,a=r.getInt32(16+I,!0),E=16+I+4,B,C=[];for(let h=0;h<a;h++){C.push(E);let c=r.getInt32(E,!0);E+=4;for(let l=0;l<c;l++){let d=r.getUint32(E,!0);if(E+=4,d>this.maxBinNumber)E+=44;else{B=Ce(n,E,1,B),E+=8;let u=r.getInt32(E,!0);E+=4+16*u}}}function f(h){let c=C[h];if(c===void 0)return;let l=r.getInt32(c,!0);c+=4;let d={},u=new Map,Q;for(let m=0;m<l;m++){let N=r.getUint32(c,!0);if(c+=4,N>s)Q=se(n,c+28),c+=44;else{u.set(N,cA(n,c)),c+=8;let w=r.getInt32(c,!0);c+=4;let x=new Array(w);for(let p=0;p<w;p+=1){let k=cA(n,c);c+=8;let y=cA(n,c);c+=8,x[p]=new V(k,y,N)}d[N]=x}}return ge(Object.values(d).flat()),{binIndex:d,loffsets:u,stats:Q}}return{firstDataLine:B,indices:Be(f),refCount:a,csi:!0,...g}}getLowestChunk(A,i){let{loffsets:n}=A,r=8**this.depth,o=(r-1)/7+Math.min(Math.floor(i/2**this.minShift),r-1);for(;o>0&&!n.has(o);){let s=Math.floor((o-1)/8);o=o>s*8+1?o-1:s}return n.get(o)??Nr}getHighestChunk(){}reg2bins(A,i){let n=2**(this.minShift+this.depth*3);i>n&&(i=n),i-=1;let r=0,o=0,s=this.minShift+this.depth*3,I=[];for(;r<=this.depth;s-=3,o+=kr(1,r*3),r+=1){let g=o+Xi(A,s),a=o+Xi(i,s);if(a-g+I.length>this.maxBinNumber)throw new Error(`query ${A}-${i} is too large for current binning scheme (shift ${this.minShift}, depth ${this.depth}), try a smaller query or a coarser index binning scheme`);I.push([g,a])}return I}};var jA=class{read(){throw new Error("never called")}stat(){throw new Error("never called")}readFile(){throw new Error("never called")}close(){throw new Error("never called")}};var T={BAM_FPAIRED:1,BAM_FPROPER_PAIR:2,BAM_FUNMAP:4,BAM_FMUNMAP:8,BAM_FREVERSE:16,BAM_FMREVERSE:32,BAM_FREAD1:64,BAM_FREAD2:128,BAM_FSECONDARY:256,BAM_FQCFAIL:512,BAM_FDUP:1024,BAM_FSUPPLEMENTARY:2048};var UA="=ACMGRSVTWYHKDBN",P=UA.split(""),be=Uint8Array.from(UA,t=>t.charCodeAt(0));var dt=new Uint8Array(256).fill(15);for(let t=0;t<16;t++)dt[UA.charCodeAt(t)]=t,dt[UA.charCodeAt(t)|32]=t;var Fe=new Uint8Array(16);for(let t=0;t<16;t++)Fe[t]=UA.charCodeAt(t);function zi(t,e=0){let A=t.length,i=new Uint8Array((A>>1)+1),n=new Uint8Array((A>>1)+1);for(let r=0;r<A;r++){let o=t.charCodeAt(r),s=o<256?dt[o]:15;r&1?(i[r>>1]|=s,n[r+1>>1]=s<<4):(i[r>>1]=s<<4,n[r>>1]|=s)}return{start:e,length:A,even:i,odd:n}}function ut(t,e){return t.even[e>>1]>>(1-(e&1)<<2)&15}function Se(t,e,A){return t.start<=e&&t.start+t.length>=A}var wt=88,Vi=73,$i=68,An=78,en=83,tn=72,nn=129,CA="";function Dt(t,e,A,i,n){t(wt,e,1,P[A],i,Fe[n],0)}function rn(t,e,A,i,n,r,o){let s=e[n>>1]>>(1-(n&1)<<2)&15,I=ut(i,r);s!==I&&Dt(t,o,s,A?A[n]:-1,I)}function on(t,e,A,i,n,r,o,s,I,g,a){let E=s<=-2147483648?-2147483648:s-o,B=I>=2147483647?2147483647:I-o,C=o-g;if(A===0){let x=0;for(let p=0,k=t.length;p<k&&!(x>=B);p++){let y=t[p],F=y>>>4,b=y&15;1<<b&nn||b===8?x+=F:b===1?x>=E&&x<B&&a(Vi,C+x,0,"",-1,0,F):b===2?(x<B&&x+F>E&&a($i,C+x,F,CA,-1,0,0),x+=F):b===3?(x<B&&x+F>E&&a(An,C+x,F,CA,-1,0,0),x+=F):b===4?x>=E&&x<B&&a(en,C+x,0,CA,-1,0,F):b===5&&x>=E&&x<B&&a(tn,C+x,0,CA,-1,0,F)}return}let f=i?.length??0,h=!!n,c=i&&f>0,l=0,d=0,u=0;if(r!==void 0){l=o-r.start;let x=-l,p=r.length-l;d=E>x?E:x,u=B<p?B:p}let Q=0,m=0,N=0,w=0;if(c)for(;N<f;){let x=i[N];if(x>=48&&x<=57)w=w*10+(x-48),N++;else break}for(let x=0,p=t.length;x<p&&!(Q>=B);x++){let k=t[x],y=k>>>4,F=k&15;if(1<<F&nn){if(c){let b=y,G=0;for(;b>0;)if(w>=b)w-=b,G+=b,b=0;else if(G+=w,b-=w,w=0,N<f&&i[N]>=65&&i[N]<=90){let _=Q+G;if(_>=E&&_<B){let S=m+G,v=e[S>>1]>>(1-(S&1)<<2)&15;a(wt,C+_,1,P[v],h?n[S]:-1,i[N],0)}for(N++,G++,b--,w=0;N<f;){let S=i[N];if(S>=48&&S<=57)w=w*10+(S-48),N++;else break}}else break}else if(r){let b=d>Q?d-Q:0,G=u<Q+y?u-Q:y,_=b;_<G&&m+_&1&&(rn(a,e,n,r,m+_,l+Q+_,C+Q+_),_++);let S=l+Q+_,L=S&1?r.odd:r.even,v=S+(S&1)>>1,q=m+_>>1;for(;_+1<G;_+=2,v++,q++){let xA=e[q],j=L[v];if(xA!==j){let eA=xA>>4&15,BA=j>>4&15;eA!==BA&&Dt(a,C+Q+_,eA,h?n[m+_]:-1,BA);let YA=xA&15,kt=j&15;YA!==kt&&Dt(a,C+Q+_+1,YA,h?n[m+_+1]:-1,kt)}}_<G&&rn(a,e,n,r,m+_,l+Q+_,C+Q+_)}m+=y,Q+=y}else if(F===1){if(Q>=E&&Q<B){let b;if(y===1){let _=e[m>>1]>>(1-(m&1)<<2)&15;b=P[_]}else if(y===2){let G=m,S=e[G>>1]>>(1-(G&1)<<2)&15,L=m+1,q=e[L>>1]>>(1-(L&1)<<2)&15;b=P[S]+P[q]}else{let G=new Array(y);for(let _=0;_<y;_++){let S=m+_,v=e[S>>1]>>(1-(S&1)<<2)&15;G[_]=P[v]}b=G.join("")}a(Vi,C+Q,0,b,-1,0,y)}m+=y}else if(F===2){if(Q<B&&Q+y>E&&a($i,C+Q,y,CA,-1,0,0),c&&N<f&&i[N]===94){for(N++;N<f&&i[N]>=65;)N++;for(w=0;N<f;){let b=i[N];if(b>=48&&b<=57)w=w*10+(b-48),N++;else break}}Q+=y}else if(F===3)Q<B&&Q+y>E&&a(An,C+Q,y,CA,-1,0,0),Q+=y;else if(F===8){for(let b=0;b<y;b++){let G=m+b,S=e[G>>1]>>(1-(G&1)<<2)&15,L=0;if(c)if(w===0&&N<f&&i[N]>=65)for(L=i[N],N++,w=0;N<f;){let q=i[N];if(q>=48&&q<=57)w=w*10+(q-48),N++;else break}else w>0&&w--;else if(r){let q=l+Q+b;q>=0&&q<r.length&&(L=Fe[ut(r,q)])}let v=Q+b;v>=E&&v<B&&a(wt,C+v,1,P[S],h?n[G]:-1,L,0)}m+=y,Q+=y}else F===4?(Q>=E&&Q<B&&a(en,C+Q,0,CA,-1,0,y),m+=y):F===5&&Q>=E&&Q<B&&a(tn,C+Q,0,CA,-1,0,y)}}var Sr=new Uint16Array(Uint8Array.of(1,0).buffer)[0]===1,In=new Uint16Array(256),VA=new Array(256);for(let t=0;t<16;t++)for(let e=0;e<16;e++){let A=be[t],i=be[e];In[t<<4|e]=Sr?A|i<<8:A<<8|i,VA[t<<4|e]=P[t]+P[e]}var Rr=300,Gr=1024,Mr=0,mt;function Jr(){if(mt===void 0){if(++Mr<Gr)return;let t=new Array(65536);for(let e=0;e<256;e++){let A=VA[e],i=e<<8;for(let n=0;n<256;n++)t[i|n]=A+VA[n]}mt=t}return mt}var Lr=["F1F2","F1R2","R1F2","R1R2","F2F1","F2R1","R2F1","R2R1","F2F1","R2F1","F2R1","R2R1","F1F2","R1F2","F1R2","R1R2"];function Cn(t,e){return t&T.BAM_FPAIRED?Lr[t>>4&7|(e?8:0)]:void 0}function Ur(t,e,A,i){let n=(t&T.BAM_FREVERSE)!==0,r=(t&T.BAM_FREAD1)!==0;return i===void 0?r:n!==((t&T.BAM_FMREVERSE)!==0)&&Math.abs(e-i)<A?!n:e!==i?e<i:r}function vr(t,e,A,i){return Cn(t,Ur(t,e,A,i))}var Yr=[77,73,68,78,83,72,80,61,88,63,63,63,63,63,63,63],yt=new TextDecoder,sn=new Map;function Hr(t,e){let A=t<<8|e,i=sn.get(A);return i===void 0&&(i=String.fromCharCode(t,e),sn.set(A,i)),i}var Tr=32;function Kr(t,e,A){let i=A-e;if(i<Tr){let n=new Array(i);for(let r=0;r<i;r++){let o=t[e+r];if(o>127)return yt.decode(t.subarray(e,A));n[r]=o}return String.fromCharCode(...n)}return yt.decode(t.subarray(e,A))}var gn=397;function an(t){return t instanceof Uint32Array||t instanceof Int32Array||Array.isArray(t)}function qr(t,e,A,i,n){let r=t.byteOffset+A;switch(i){case 105:{if(r%4===0)return new Int32Array(t.buffer,r,n);let o=new Array(n);for(let s=0;s<n;s++)o[s]=e.getInt32(A+s*4,!0);return o}case 73:{if(r%4===0)return new Uint32Array(t.buffer,r,n);let o=new Array(n);for(let s=0;s<n;s++)o[s]=e.getUint32(A+s*4,!0);return o}case 115:{if(r%2===0)return new Int16Array(t.buffer,r,n);let o=new Array(n);for(let s=0;s<n;s++)o[s]=e.getInt16(A+s*2,!0);return o}case 83:{if(r%2===0)return new Uint16Array(t.buffer,r,n);let o=new Array(n);for(let s=0;s<n;s++)o[s]=e.getUint16(A+s*2,!0);return o}case 99:return new Int8Array(t.buffer,r,n);case 67:return new Uint8Array(t.buffer,r,n);case 102:{if(r%4===0)return new Float32Array(t.buffer,r,n);let o=new Array(n);for(let s=0;s<n;s++)o[s]=e.getFloat32(A+s*4,!0);return o}default:return}}function Pr(t,e){return t===105||t===73||t===102?e<<2:t===115||t===83?e<<1:t===99||t===67?e:-1}function xt(t,e,A,i,n){switch(A){case 65:case 99:case 67:return i+1;case 115:case 83:return i+2;case 105:case 73:case 102:return i+4;case 90:case 72:{let r=i;for(;r<n&&t[r]!==0;)r++;return r+1}case 66:{let r=t[i],o=e.getInt32(i+1,!0),s=Pr(r,o);return s<0?(console.error("Unknown BAM B tag subtype",r),0):i+5+s}default:return console.error("Unknown BAM tag type",A),0}}function Re(t,e,A,i,n,r){switch(A){case 65:return String.fromCharCode(t[i]);case 105:return e.getInt32(i,!0);case 73:return e.getUint32(i,!0);case 99:return e.getInt8(i);case 67:return e.getUint8(i);case 115:return e.getInt16(i,!0);case 83:return e.getUint16(i,!0);case 102:return e.getFloat32(i,!0);case 90:case 72:return r?t.subarray(i,n-1):Kr(t,i,n-1);default:{let o=t[i],s=e.getInt32(i+1,!0);return qr(t,e,i+5,o,s)}}}var mA=class{constructor(e,A,i,n,r){D(this,"fileOffset");D(this,"_byteArray");D(this,"_start");D(this,"_end");D(this,"_dataView");D(this,"_cachedEnd");D(this,"_cachedTags");D(this,"_cachedLengthOnRef");D(this,"_cachedNumericCigar");D(this,"_cachedNUMERIC_MD");D(this,"_cachedSeqStart");D(this,"_reference");this._byteArray=e,this._start=A,this._end=i,this.fileOffset=n,this._dataView=r}get byteArray(){return this._byteArray}get flags(){return this._dataView.getUint16(this._start+18,!0)}get ref_id(){return this._dataView.getInt32(this._start+4,!0)}get start(){return this._dataView.getInt32(this._start+8,!0)}get end(){return this._cachedEnd===void 0&&(this._cachedEnd=this.start+Math.max(this.length_on_ref,1)),this._cachedEnd}get mq(){let e=(this.bin_mq_nl&65280)>>8;return e===255?void 0:e}get score(){return this.mq}get qual(){let e=this.seq_length;if(e===0)return null;let A=this.seqStart+(e+1>>1);return this._byteArray[A]===255?null:this._byteArray.subarray(A,A+e)}get strand(){return this.isReverseComplemented()?-1:1}get b0(){return this._start+36}get seqStart(){return this._cachedSeqStart===void 0&&(this._cachedSeqStart=this.b0+this.read_name_length+this.num_cigar_bytes),this._cachedSeqStart}get tagsStart(){let e=this.seq_length;return this.seqStart+(e+1>>1)+e}get name(){let e=this.read_name_length-1,A=this.b0,i=this._byteArray,n=new Array(e);for(let r=0;r<e;r++)n[r]=i[A+r];return String.fromCharCode(...n)}get NUMERIC_MD(){if(this._cachedNUMERIC_MD===void 0){let e=this.getTagRaw("MD");this._cachedNUMERIC_MD=e instanceof Uint8Array?e:null}return this._cachedNUMERIC_MD===null?void 0:this._cachedNUMERIC_MD}get tags(){return this._cachedTags===void 0&&(this._cachedTags=this._computeTags()),this._cachedTags}getTag(e){return this._cachedTags!==void 0||e==="CG"?this.tags[e]:this._findTag(e,!1)}getTagRaw(e){return this._findTag(e,!0)}getTagAlt(e,A){if(this._cachedTags!==void 0)return this._cachedTags[e]??this._cachedTags[A];let i=e.charCodeAt(0),n=e.charCodeAt(1),r=A.charCodeAt(0),o=A.charCodeAt(1),s=this._end,I=this._byteArray,g=this.tagsStart,a=-1,E=0,B=0;for(;g<s;){let C=I[g],f=I[g+1],h=I[g+2],c=g+3,l=xt(I,this._dataView,h,c,s);if(l===0)break;if(C===i&&f===n)return Re(I,this._dataView,h,c,l,!1);a<0&&C===r&&f===o&&(a=h,E=c,B=l),g=l}return a<0?void 0:Re(I,this._dataView,a,E,B,!1)}_findTag(e,A){let i=e.charCodeAt(0),n=e.charCodeAt(1),r=this._end,o=this._byteArray,s=this.tagsStart;for(;s<r;){let I=o[s]===i&&o[s+1]===n,g=o[s+2],a=s+3,E=xt(o,this._dataView,g,a,r);if(E===0)break;if(I)return Re(o,this._dataView,g,a,E,A);s=E}}_computeTags(){let e=this._end,A=this._byteArray,i=Object.create(null),n=this.tagsStart;for(;n<e;){let r=Hr(A[n],A[n+1]),o=A[n+2],s=n+3,I=xt(A,this._dataView,o,s,e);if(I===0)break;i[r]=Re(A,this._dataView,o,s,I,!1),n=I}return this._hasCGPlaceholder()&&an(i.CG)&&delete i.CG,i}isPaired(){return!!(this.flags&T.BAM_FPAIRED)}isProperlyPaired(){return!!(this.flags&T.BAM_FPROPER_PAIR)}isSegmentUnmapped(){return!!(this.flags&T.BAM_FUNMAP)}isMateUnmapped(){return!!(this.flags&T.BAM_FMUNMAP)}isReverseComplemented(){return!!(this.flags&T.BAM_FREVERSE)}isMateReverseComplemented(){return!!(this.flags&T.BAM_FMREVERSE)}isRead1(){return!!(this.flags&T.BAM_FREAD1)}isRead2(){return!!(this.flags&T.BAM_FREAD2)}isSecondary(){return!!(this.flags&T.BAM_FSECONDARY)}isFailedQc(){return!!(this.flags&T.BAM_FQCFAIL)}isDuplicate(){return!!(this.flags&T.BAM_FDUP)}isSupplementary(){return!!(this.flags&T.BAM_FSUPPLEMENTARY)}_isCGTagPattern(e,A){if(A===2){let i=this._dataView.getInt32(e,!0);return(i&15)===4&&i>>>4===this.seq_length}else return!1}_hasCGPlaceholder(){return this._isCGTagPattern(this.b0+this.read_name_length,this.flag_nc&65535)}_computeLengthOnRef(){let e=this._dataView.getInt32(this._start+16,!0);if(e&T.BAM_FUNMAP<<16)return 0;let A=e&65535,i=this.b0+this.read_name_length;if(this._isCGTagPattern(i,A)){let o=this._dataView.getInt32(i+4,!0);return(o&15)!==3&&console.warn("CG tag with no N tag"),o>>>4}let n=this._byteArray.byteOffset+i;if(n%4===0&&A>50){let o=new Uint32Array(this._byteArray.buffer,n,A);this._cachedNumericCigar=o;let s=0;for(let I=0;I<A;++I){let g=o[I];s+=(g>>>4)*(gn>>(g&15)&1)}return s}let r=0;for(let o=0;o<A;++o){let s=this._dataView.getInt32(i+o*4,!0);r+=(s>>>4)*(gn>>(s&15)&1)}return r}_computeNumericCigar(){let A=this._dataView.getInt32(this._start+16,!0)&65535,i=this.b0+this.read_name_length;if(this._isCGTagPattern(i,A)){let o=this._findTag("CG",!1);if(an(o))return o}let n=this._byteArray.byteOffset+i;if(n%4===0&&A>50)return new Uint32Array(this._byteArray.buffer,n,A);let r=new Array(A);for(let o=0;o<A;++o)r[o]=this._dataView.getInt32(i+o*4,!0)|0;return r}get length_on_ref(){return this._cachedLengthOnRef===void 0&&(this._cachedLengthOnRef=this._computeLengthOnRef()),this._cachedLengthOnRef}get NUMERIC_CIGAR(){return this._cachedNumericCigar===void 0&&(this._cachedNumericCigar=this._computeNumericCigar()),this._cachedNumericCigar}get CIGAR(){let e=this.NUMERIC_CIGAR,A="";for(let i=0,n=e.length;i<n;i++){let r=e[i];A+=r>>>4,A+=String.fromCharCode(Yr[r&15])}return A}get num_cigar_ops(){return this._hasCGPlaceholder()?this.NUMERIC_CIGAR.length:this.flag_nc&65535}get num_cigar_bytes(){return(this.flag_nc&65535)<<2}get read_name_length(){return this.bin_mq_nl&255}get num_seq_bytes(){return this.seq_length+1>>1}get NUMERIC_SEQ(){let e=this.seqStart;return this._byteArray.subarray(e,e+this.num_seq_bytes)}get seq(){let e=this.seq_length,A=this._byteArray,i=this.seqStart,n=e>>1,r;if(e<Rr){let o=Jr();if(r="",o===void 0)for(let s=0;s<n;s++)r+=VA[A[i+s]];else{let s=n>>1;for(let I=0;I<s;I++){let g=i+2*I;r+=o[A[g]<<8|A[g+1]]}n&1&&(r+=VA[A[i+n-1]])}e&1&&(r+=P[(A[i+n]&240)>>4])}else{let o=new Uint8Array(e+1&-2),s=new Uint16Array(o.buffer);for(let I=0;I<n;I++)s[I]=In[A[i+I]];e&1&&(o[e-1]=be[(A[i+n]&240)>>4]),r=yt.decode(o.subarray(0,e))}return r}get pair_orientation(){let e=this.ref_id,A=this.next_refid,i=this.next_pos;return e===A?vr(this.flags,this.start,this.seq_length,i<0?void 0:i):Cn(this.flags,e<A)}get bin_mq_nl(){return this._dataView.getInt32(this._start+12,!0)}get flag_nc(){return this._dataView.getInt32(this._start+16,!0)}get seq_length(){return this._dataView.getInt32(this._start+20,!0)}get next_refid(){return this._dataView.getInt32(this._start+24,!0)}get next_pos(){return this._dataView.getInt32(this._start+28,!0)}get template_length(){return this._dataView.getInt32(this._start+32,!0)}seqAt(e){if(e<this.seq_length){let A=this._byteArray[this.seqStart+(e>>1)];return(e&1)===0?P[(A&240)>>4]:P[A&15]}else return}setReference(e){if(e!==void 0&&!Se(e,this.start,this.end))throw new Error(`reference region ${e.start}-${e.start+e.length} does not cover the record at ${this.start}-${this.end}. Records are shared between queries, so only a region covering the whole read can be bound to one; pass a partial region per call instead, as forEachMismatch(cb, {ref})`);this._reference=e}get reference(){return this._reference}forEachMismatch(e,A){on(this.NUMERIC_CIGAR,this.NUMERIC_SEQ,this.seq_length,this.NUMERIC_MD,this.qual,A?.ref??this._reference,this.start,A?.start??Number.NEGATIVE_INFINITY,A?.end??Number.POSITIVE_INFINITY,A?.origin??0,e)}getMismatches(e){let A=[];return this.forEachMismatch((i,n,r,o,s,I,g)=>{A.push({code:i,refPos:n,length:r,bases:o,qual:s,refBaseCode:I,clipLength:g})},e),A}toJSON(){return{fileOffset:this.fileOffset,ref_id:this.ref_id,start:this.start,end:this.end,name:this.name,flags:this.flags,mq:this.mq,CIGAR:this.CIGAR,seq:this.seq,next_refid:this.next_refid,next_pos:this.next_pos,template_length:this.template_length,tags:this.tags}}};function Ge(t){let e=t.split(/\r?\n/),A=[];for(let i of e){let[n,...r]=i.split(/\t/);n&&A.push({tag:n.slice(1),data:r.map(o=>{let s=o.indexOf(":");return s===-1?{tag:o,value:""}:{tag:o.slice(0,s),value:o.slice(s+1)}})})}return A}var Me=65536,Or=32*1024*1024;function Zr(t,e,A){let i=t?.[0];return!!i&&(i.ref_id>e||i.ref_id===e&&i.start>=A)}function Xr(t){let{minv:e,maxv:A}=t;return`${e.blockPosition}:${e.dataPosition}-${A.blockPosition}:${A.dataPosition}`}var Bn=1024*1024*1024,Qn=180*1e3,vA=class{constructor({bamFilehandle:e,bamPath:A,bamUrl:i,baiPath:n,baiFilehandle:r,baiUrl:o,csiPath:s,csiFilehandle:I,csiUrl:g,htsget:a,renameRefSeqs:E=d=>d,recordClass:B,maxCacheBytes:C=Bn,cacheIdleTimeoutMs:f=Qn,cacheBudget:h,bgzfWorkerPool:c,fetchReferenceSequence:l}){D(this,"renameRefSeq");D(this,"bam");D(this,"header");D(this,"chrToIndex");D(this,"indexToChr");D(this,"index");D(this,"htsget",!1);D(this,"headerCache",new rA({}));D(this,"chunkFeatureCache");D(this,"RecordClass");D(this,"bgzfWorkerPool");D(this,"fetchReferenceSequence");this.renameRefSeq=E,this.bgzfWorkerPool=c,this.fetchReferenceSequence=l,this.RecordClass=B??mA,this.chunkFeatureCache=new rA({maxSize:C,idleTimeoutMs:f,budget:h,sizeOf:m=>m.bytes,cacheKey:Xr,fill:(m,N)=>this._readChunkFeatures(m,{signal:N})});let d=fA(e,A,i);if(d)this.bam=d;else if(a)this.htsget=!0,this.bam=new jA;else throw new Error("no bam source: pass bamFilehandle, bamPath, bamUrl, or htsget: true");let u=fA(I,s,g),Q=fA(r,n,o)??fA(void 0,A?`${A}.bai`:void 0,i?`${i}.bai`:void 0);if(u)this.index=new WA({filehandle:u});else if(Q)this.index=new KA({filehandle:Q});else if(!a)throw new Error("no index source: pass csi*/bai* options or a bamPath/bamUrl so the .bai sibling can be inferred")}async getHeaderPre(e={}){if(!this.index)throw new Error("no index to read a header from: use HtsgetFile for htsget sources");let[{firstDataLine:A},i]=await Promise.all([this.index.parse(e),this.bam.read(Me,0,{signal:e.signal})]),n=i,r=this.applyHeader(await IA(n));if(r===void 0&&n.length===Me){let o=Math.max(A===void 0?0:A.blockPosition+Me,2*Me),s;do n=await this.bam.read(o,0,{signal:e.signal}),s=n.length<o,r=this.applyHeader(await IA(n)),o*=2;while(r===void 0&&!s&&o<=Or)}if(r===void 0)throw new Error("Insufficient data for reference sequences");return r}applyHeader(e){let A=new DataView(e.buffer,e.byteOffset,e.byteLength);if(A.getInt32(0,!0)!==oe)throw new Error("Not a BAM file");let i=A.getInt32(4,!0),n=Ie(e,i+8,this.renameRefSeq),r;if(n){let o=ae(e,i);this.header=o,this.chrToIndex=n.chrToIndex,this.indexToChr=n.indexToChr,r=Ge(o)}return r}getHeader(e){return this.headerCache.get("header",e?.signal,A=>this.getHeaderPre({...e,signal:A}))}async getHeaderText(e={}){return await this.getHeader(e),this.header}async getSeqId(e,A){return await this.getHeader(A),this.chrToIndex?.[e]}async getRecordsForRange(e,A,i,n){$(n?.signal);let r=await this.getSeqId(e,n);if(r===void 0||!this.index)return[];let o=await this.index.blocksForRange(r,A,i,n);return this._fetchChunkFeatures(o,r,e,A,i,n)}async getReferenceRegion(e,A,i,n){let r=this.fetchReferenceSequence;if(!r)return;let o=await r(e,A,i,n);return o===void 0?void 0:zi(o,A)}async _applyReferenceSequence(e,A,i,n={}){if(!this.fetchReferenceSequence)return;let o=1/0,s=0;for(let g=0,a=e.length;g<a;g++){let E=e[g];E.ref_id===A&&!E.NUMERIC_MD&&E.setReference&&(E.start<o&&(o=E.start),E.end>s&&(s=E.end))}if(o>=s)return;let I=await this.getReferenceRegion(i,o,s,n);if(I)for(let g=0,a=e.length;g<a;g++){let E=e[g];E.ref_id===A&&!E.NUMERIC_MD&&E.setReference&&Se(I,E.start,E.end)&&E.setReference(I)}}async _cachedChunkFeatures(e,A){return(await this.chunkFeatureCache.get(e,A.signal)).features}async _fetchChunkFeatures(e,A,i,n,r,o={}){let{viewAsPairs:s,onProgress:I}=o,g=[],a=0;for(let C=0,f=e.length;C<f;C++)a+=e[C].fetchedSize();let E=0;I?.(0,a);let B=new Array(e.length);if(e.length===1)B[0]=await this._cachedChunkFeatures(e[0],o),I?.(a,a);else{let C=async d=>{let u=e[d];B[d]=await this._cachedChunkFeatures(u,o),E+=u.fetchedSize(),I?.(E,a)},f=Math.min(FA,e.length);await Promise.all(Array.from({length:f},(d,u)=>C(u)));let h=e.length,c=d=>{d<h&&Zr(B[d],A,r)&&(h=d)};for(let d=0;d<f;d++)c(d);if(!(h<e.length)&&e.length>f){let d=f,u=async()=>{for(;d<h;){let m=d++;await C(m),c(m)}},Q=Math.min(FA,e.length-f);await Promise.all(Array.from({length:Q},()=>u()))}I?.(a,a)}for(let C=0,f=e.length;C<f;C++){let h=B[C];h&&Mt(h,A,n,r,g)}if(s){let C=await this.fetchPairs(A,g,o);for(let f=0,h=C.length;f<h;f++)g.push(C[f])}return await this._applyReferenceSequence(g,A,i,o),g}async fetchPairs(e,A,i){let{pairAcrossChr:n,maxInsertSize:r=2e5}=i,o=new Map,s=new Set,I=new Array(A.length);for(let h=0,c=A.length;h<c;h++){let l=A[h],d=l.name;I[h]=d,o.set(d,(o.get(d)??0)+1),s.add(l.fileOffset)}let g=[];for(let h=0,c=A.length;h<c;h++){let l=A[h];this.index&&o.get(I[h])===1&&(n||l.next_refid===e&&Math.abs(l.start-l.next_pos)<r)&&g.push(this.index.blocksForRange(l.next_refid,l.next_pos,l.next_pos+1,i))}let a=TA((await Promise.all(g)).flat()),E=new Array(a.length),B=0,C=async()=>{for(;B<a.length;){let h=B++,c=await this._cachedChunkFeatures(a[h],i),l=[];for(let d=0,u=c.length;d<u;d++){let Q=c[d];!s.has(Q.fileOffset)&&o.get(Q.name)===1&&l.push(Q)}E[h]=l}},f=Math.min(FA,a.length);return await Promise.all(Array.from({length:f},()=>C())),E.flat()}async _readChunkFeatures(e,A){let i=await this.bam.read(e.fetchedSize(),e.minv.blockPosition,{signal:A.signal});$(A.signal);let n=await this.bgzfWorkerPool,{segments:r,cpositions:o,dpositions:s}=await lt(i,e,n),I=0;for(let g of r)I+=g.length;return{features:this.readBamFeatures(r,o,s,e),bytes:I}}readBamFeatures(e,A,i,n){let r=e instanceof Uint8Array?[e]:e,o=[],s=n.minv.dataPosition,I=i.length>0,g=A.length>0,a=0,E=0,B,C=0,f=(h,c,l,d,u)=>{if(I){let Q=u+s;for(;a<i.length&&Q>=i[a];)a++}o.push(new this.RecordClass(h,l,d,g?A[a]*256+(u-i[a])+s+1:St(h,l,d),c))};for(let h of r){let c=0;if(B){let d=W([B.subarray(0,4),h.subarray(0,Math.max(0,4-B.length))]),u=d.length<4?Number.POSITIVE_INFINITY:4+SA(new DataView(d.buffer),0)-B.length;if(u>h.length){B=W([B,h]),E+=h.length;continue}let Q=W([B,h.subarray(0,u)]);f(Q,new DataView(Q.buffer),0,Q.length-1,C),c=u,B=void 0}let l=new DataView(h.buffer,h.byteOffset,h.byteLength);for(;c+4<h.length;){let d=c+4+SA(l,c)-1;if(d>=h.length)break;f(h,l,c,d,E+c),c=d+1}c<h.length&&(B=h.slice(c),C=E+c),E+=h.length}return o}async hasRefSeq(e,A){let i=await this.getSeqId(e,A);return!this.index||i===void 0?!1:this.index.hasRefSeq(i)}async lineCount(e,A){let i=await this.getSeqId(e,A);return!this.index||i===void 0?0:this.index.lineCount(i)}async indexCov(e,A,i){let n=await this.getSeqId(e);return!this.index||n===void 0?[]:this.index.indexCov(n,A,i)}async blocksForRange(e,A,i,n){let r=await this.getSeqId(e,n);return!this.index||r===void 0?[]:this.index.blocksForRange(r,A,i,n)}clearFeatureCache(){this.chunkFeatureCache.clear()}async estimatedBytesForRegions(e,A){if(!this.index)return 0;await this.getHeader(A);let i=e.flatMap(n=>{let r=this.chrToIndex?.[n.refName];return r===void 0?[]:[{refId:r,start:n.start,end:n.end}]});return this.index.estimatedBytesForRegions(i,A)}};var zr=1<<20,Wr=4;async function jr(t,e,A,i){let n=0;for(let r of e)n+=r.decompressedSize;if(i&&n>=_e){let{blocks:r}=await i.decompressBlocks(t,e);return W(r)}return IA(t.subarray(0,A))}async function*Nt({bamFilehandle:t,bamPath:e,bamUrl:A,recordClass:i,renameRefSeqs:n=a=>a,signal:r,onHeader:o,bgzfWorkerPool:s,windowSize:I=zr,readAhead:g=Wr}){let a=fA(t,e,A);if(!a)throw new Error("no bam source: pass bamFilehandle, bamPath, or bamUrl");let E=i??mA,B=Math.max(I,65536),C=Math.max(1,Math.floor(g)),f=0,h,c,l=!1,d=0,u=await s,Q=[],m=0,N=!1,w=1,x=()=>{for(;!N&&Q.length<w;)Q.push(a.read(B,m,{signal:r})),m+=B},p=()=>{for(let y of Q.splice(0))y.catch(()=>{})},k=(y,F,b)=>{let G=new DataView(y.buffer,y.byteOffset,y.byteLength),_=F;for(;_+4<=y.length;){let S=SA(G,_),L=_+4+S-1;if(L>=y.length)break;b.push(new E(y,_,L,d++,G)),_=L+1}return _};try{for(x();Q.length>0;){$(r);let y=await Q.shift();f+=y.length,y.length<B?(N=!0,p()):w=C,x();let F=h?W([h,y]):y;if(F.length===0)break;let b=MA(F,0,Number.POSITIVE_INFINITY),G=b.at(-1);if(!G)throw new Error(`not a BGZF stream: no valid block at byte ${f-F.length}`);let _=G.inputOffset+G.compressedSize;h=_<F.length?F.slice(_):void 0;let S=await jr(F,b,_,u),L=[],v=S,q=0;if(l){if(c){let j=W([c.subarray(0,4),S.subarray(0,Math.max(0,4-c.length))]),eA=j.length<4?Number.POSITIVE_INFINITY:4+SA(new DataView(j.buffer,j.byteOffset,4),0)-c.length;if(eA>S.length){c=W([c,S]);continue}k(W([c,S.subarray(0,eA)]),0,L),q=eA}}else{v=c?W([c,S]):S;let j=new DataView(v.buffer,v.byteOffset,v.byteLength);if(v.length<8||j.getInt32(0,!0)!==oe)throw new Error("not a BAM file: bad magic");let eA=j.getInt32(4,!0),BA=Ie(v,8+eA,n);if(!BA){c=v;continue}let YA=ae(v,eA);o?.({headerText:YA,samHeader:Ge(YA),chrToIndex:BA.chrToIndex,indexToChr:BA.indexToChr}),l=!0,q=BA.end}let xA=k(v,q,L);c=xA<v.length?v.slice(xA):void 0,L.length>0&&(yield L)}}finally{p()}if(!l)throw new Error("Insufficient data for reference sequences");if(h!==void 0)throw new Error(`truncated BAM: ${h.length} trailing bytes are not a complete BGZF block`);if(c!==void 0)throw new Error(`truncated BAM: ${c.length} bytes left after the last complete record`)}return un(Vr);})();
+</script>
+<script>
+window.__REF_GZ__ = null;
+window.__BIG_GZ__ = null;
+
+/* ================= 参考集（多坐标版本可插拔） ================= */
+let REF = null;
+const TOOL_VERSION = "1.7.0";
+const BUILD_DATE = "2026-12-08";
+const BUILD_TIME = "14:50";
+const $=id=>document.getElementById(id);
+
+/* ================= 运行状态（吸顶显示，全程可见） ================= */
+let STATUS_T0=0, STATUS_TIMER=null, RUNNING=false;
+function fmtSec(ms){ const s=Math.round(ms/1000); return s<60?`${s}s`:`${Math.floor(s/60)}m${String(s%60).padStart(2,"0")}s`; }
+function statusShow(){
+  const el=$("status"); el.classList.remove("hidden","ok","err","indet");
+  if(!STATUS_T0) STATUS_T0=performance.now();
+  if(STATUS_TIMER) clearInterval(STATUS_TIMER);
+  STATUS_TIMER=setInterval(()=>{ $("statusTime").textContent=fmtSec(performance.now()-STATUS_T0); },500);
+}
+function statusSet(text,pct,sub){
+  statusShow();
+  if(text) $("statusText").textContent=text;
+  if(typeof sub==="string") $("statusSub").textContent=sub;
+  const el=$("status"), fill=$("statusFill");
+  if(pct==null){ el.classList.add("indet"); fill.style.width=""; }
+  else{ el.classList.remove("indet"); fill.style.width=Math.max(2,Math.min(100,pct))+"%"; }
+}
+function statusSub(t){ const el=$("statusSub"); if(el) el.textContent=t; }
+function statusDone(text,sub){
+  if(STATUS_TIMER){ clearInterval(STATUS_TIMER); STATUS_TIMER=null; }
+  const el=$("status"); el.classList.remove("indet","err","hidden"); el.classList.add("ok");
+  el.classList.remove("hidden");
+  $("statusText").textContent=text||"完成";
+  $("statusFill").style.width="100%";
+  if(typeof sub==="string") $("statusSub").textContent=sub;
+  $("statusTime").textContent=STATUS_T0?fmtSec(performance.now()-STATUS_T0):"";
+}
+function statusFail(text,sub){
+  if(STATUS_TIMER){ clearInterval(STATUS_TIMER); STATUS_TIMER=null; }
+  const el=$("status"); el.classList.remove("indet","ok","hidden"); el.classList.add("err");
+  $("statusText").textContent=text||"失败";
+  $("statusFill").style.width="100%";
+  if(typeof sub==="string") $("statusSub").textContent=sub;
+}
+function statusHide(){
+  if(STATUS_TIMER){ clearInterval(STATUS_TIMER); STATUS_TIMER=null; }
+  const el=$("status"); if(el) el.classList.add("hidden");
+}
+function statusReset(){ STATUS_T0=0; statusHide(); }
+const VALID = new Set(["A","C","G","T"]);
+const ASM_ORDER = ["hg19","hg38","t2t"];
+const ASM_LABEL = {hg19:"GRCh37/hg19", hg38:"GRCh38/hg38", t2t:"T2T-CHM13v2.0"};
+
+// 轻量资源定位：优先同目录 resources/ 资源脚本（file:// 双击可用，script 标签不受跨域限制），
+// 其次远程基址（需服务器返回 CORS 头），最后手动选包兜底。
+const RES_PACK_SMALL = "./resources/ytree_small.js";
+const RES_PACK_BIG = "./resources/ytree_big.js";
+let RESOURCE_BASE = (typeof localStorage!=="undefined" && localStorage.getItem("ytree_res_base")) || "";
+
+let curAsm = "hg19";
+let cur = {byHg:{},byRs:{},snps:[]};
+let children = {}, ROOT = "Root";
+
+// FTDNA 完整大树（第二参考，独立于 ISOGG 小树；远程/本地上传载入）
+const BIG = {loaded:false, byHg:{}, children:{}, root:null, snps:[], meta:null, segs:[]};
+
+// 内置坐标换算：hg38 ↔ hg19 用大树包段偏移表（[hg38Start,hg38End,offset]，hg19=hg38+offset）；
+// hg38 ↔ T2T 链路需完整 chain 文件，体积过大不内嵌，三套参考集已在构建期经 chain 落位完成。
+function liftPos(pos, fromAsm, toAsm){
+  if(pos==null||pos===""||fromAsm===toAsm) return pos;
+  const segs=BIG.segs||[];
+  if(!segs.length) return null;
+  if(fromAsm==="hg38"&&toAsm==="hg19"){
+    for(const [a,b,off] of segs){ if(pos>=a&&pos<=b) return pos+off; }
+    return null;
+  }
+  if(fromAsm==="hg19"&&toAsm==="hg38"){
+    for(const [a,b,off] of segs){ if(pos>=a+off&&pos<=b+off) return pos-off; }
+    return null;
+  }
+  return null;
+}
+
+function liftPosCall(posCall, fromAsm, toAsm){
+  if(fromAsm===toAsm) return posCall;
+  const out={};
+  for(const p in posCall){
+    const q=liftPos(+p,fromAsm,toAsm);
+    if(q!=null) out[q]=posCall[p];
+  }
+  return out;
+}
+
+function normalizeRef(){
+  if(!REF.assemblies) REF.assemblies = {hg19:{label:ASM_LABEL.hg19, snps:REF.snps||[]}};
+  ASM_ORDER.forEach(a=>{ if(!REF.assemblies[a]) REF.assemblies[a]={label:ASM_LABEL[a],snps:[]}; });
+  children = REF.children || {};
+  ROOT = REF.root || "Root";
+}
+
+function buildIndex(asm){
+  const bag = REF.assemblies[asm] || {snps:[]};
+  const byHg={}, byRs={};
+  (bag.snps||[]).forEach(s=>{
+    const [n,rs,p,anc,der,hg]=s;
+    (byHg[hg]=byHg[hg]||[]).push({n,rs,p,anc,der,hg});
+    if(rs) byRs[rs.toLowerCase()]=s;
+  });
+  cur={byHg,byRs,snps:bag.snps||[]};
+}
+
+// 兼容两种大树包：内部标准格式 [name,parent,[[snp,pos,anc,der],…]]
+// 与 v1.5.5 发布格式 [name,parentIdx,count,flags,"SNP:pos:anc:der;…"]（位置为 hg38，负号是链标记取绝对值）
+function parseVariantString(vs){
+  if(!vs) return [];
+  const out=[];
+  for(const tok of vs.split(";")){
+    if(!tok) continue;
+    const p=tok.split(":");
+    if(p.length<4) continue;
+    const pos=Math.abs(parseInt(p[1],10));
+    if(!isFinite(pos)) continue;
+    out.push([p[0], pos, p[2], p[3]]);
+  }
+  return out;
+}
+
+async function buildBigFromObj(obj){
+  const nodes=(obj&&obj.nodes)||[];
+  if(!nodes.length) throw new Error("大树包内没有节点");
+  const v155=!Array.isArray((nodes[0]||[])[2]);   // v1.5.5：变体是字符串
+  const box=$("result");
+  const snps=[], byHg={}, kids={};
+  const nodeName=i=>nodes[i]?nodes[i][0]:null;
+  for(let i=0;i<nodes.length;i++){
+    const nd=nodes[i], name=nd[0];
+    const raw=nd[2];
+    const variants = v155 ? parseVariantString(nd[4]) : (raw||[]);
+    const bag=byHg[name]=byHg[name]||[];
+    for(const v of variants){
+      const s={n:v[0],rs:"",p:v[1],anc:v[2],der:v[3],hg:name};
+      snps.push(s); bag.push(s);
+    }
+    if(v155 && typeof nd[1]==="number" && nd[1]>=0){
+      const pn=nodeName(nd[1]);
+      if(pn){ (kids[pn]=kids[pn]||[]).push(name); }
+    }
+    if(i%10000===0){
+      box.innerHTML=`<div class="card">正在建立 FTDNA 大树索引… ${Math.round(100*i/nodes.length)}%（${snps.length} 位点）</div>`;
+      await yieldTick();
+    }
+  }
+  if(!snps.length) throw new Error("大树包内没有可用双等位位点");
+  BIG.snps=snps; BIG.byHg=byHg;
+  BIG.children=(obj.children&&Object.keys(obj.children).length)?obj.children:kids;
+  BIG.root=nodes[0]?nodes[0][0]:ROOT;
+  BIG.meta={label:obj.label||"FTDNA", source:obj.source||"", build:obj.build||""};
+  BIG.segs=obj.segs||[];
+  BIG.loaded=true;
+}
+const buildBigFromObjAsync=buildBigFromObj;
+
+function availableAsm(){
+  if(REF && REF.__external) return ASM_ORDER.slice();
+  if(!REF||!REF.assemblies) return [];
+  return ASM_ORDER.filter(a=>(REF.assemblies[a].snps||[]).length>0);
+}
+
+function initRef(){
+  normalizeRef();
+  const avail=availableAsm();
+  if(!avail.includes(curAsm)) curAsm=avail[0]||curAsm;
+  buildIndex(curAsm);
+}
+
+// base64(gzip) → 解析后的对象；单文件内嵌资源在浏览器本地解压，不发任何网络请求
+async function gunzipB64(b64){
+  const bin=atob(b64); const u8=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  return await gunzipBytes(u8);
+}
+
+// gzip 字节 → 对象（DecompressionStream，浏览器原生，不占主线程以外的额外库）
+async function gunzipBytes(u8){
+  if(!u8 || !u8.length) throw new Error("压缩包为空");
+  if(typeof DecompressionStream==="undefined") throw new Error("当前浏览器不支持 DecompressionStream（请用 Chrome/Edge 80+ 打开）");
+  const ds=new DecompressionStream("gzip");
+  const stream=new Blob([u8]).stream().pipeThrough(ds);
+  const text=await new Response(stream).text();
+  return JSON.parse(text);
+}
+
+// 极简 ZIP 读取：走中央目录找条目，deflate-raw 交给浏览器原生解压
+function zipEntries(u8){
+  const dv=new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const u32=o=>dv.getUint32(o,true), u16=o=>dv.getUint16(o,true);
+  let eocd=-1;
+  for(let i=u8.length-22;i>=0&&i>=u8.length-65558;i--){
+    if(u32(i)===0x06054b50){eocd=i;break;}
+  }
+  if(eocd<0) throw new Error("不是有效的 ZIP（未找到中央目录）");
+  const n=u16(eocd+10), cdOff=u32(eocd+16);
+  const list=[]; let p=cdOff;
+  for(let k=0;k<n;k++){
+    if(u32(p)!==0x02014b50) throw new Error("ZIP 中央目录损坏");
+    const method=u16(p+10), csize=u32(p+20), usize=u32(p+24);
+    const nameLen=u16(p+28), extraLen=u16(p+30), cmtLen=u16(p+32);
+    const localOff=u32(p+42);
+    const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nameLen));
+    list.push({name,method,csize,usize,localOff});
+    p+=46+nameLen+extraLen+cmtLen;
+  }
+  return {
+    names:()=>list.map(e=>e.name),
+    read:async name=>{
+      const e=list.find(x=>x.name===name||x.name.endsWith("/"+name));
+      if(!e) throw new Error("ZIP 内未找到 "+name);
+      const lp=e.localOff, nl=u16(lp+26), el=u16(lp+28);
+      const data=u8.subarray(lp+30+nl+el, lp+30+nl+el+e.csize);
+      if(e.method===0) return data;
+      const ds=new DecompressionStream("deflate-raw");
+      const stream=new Blob([data]).stream().pipeThrough(ds);
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+  };
+}
+
+// 任意资源文件（zip / json.gz / json）→ {small?, big?}，纯本地解析
+async function parsePackFile(file, onProgress){
+  const step=(t)=>onProgress&&onProgress(t);
+  const name=(file.name||"").toLowerCase();
+  if(name.endsWith(".zip")){
+    step("读取 ZIP 目录…");
+    const z=zipEntries(new Uint8Array(await file.arrayBuffer()));
+    const names=z.names();
+    const out={};
+    for(const n of names){
+      if(/ftdna.*\.json(\.gz)?$/.test(n) || /ftdna_y_tree/.test(n)){
+        step("解压 "+n+" …");
+        const bytes=await z.read(n);
+        out.big = n.endsWith(".gz") ? await gunzipBytes(bytes) : JSON.parse(new TextDecoder().decode(bytes));
+      } else if(/^res_(hg19|hg38|t2t|tree)\.json(\.gz)?$/.test(n)){
+        const bytes=await z.read(n);
+        out[n.replace(/\.gz$/,"")] = n.endsWith(".gz") ? await gunzipBytes(bytes) : JSON.parse(new TextDecoder().decode(bytes));
+      }
+    }
+    if(!out.big && !out["res_hg19"]) throw new Error("ZIP 内没有可识别的资源（需 ftdna…json.gz 或 res_*.json）");
+    return out;
+  }
+  if(name.endsWith(".gz")){
+    step("解压 "+file.name+" …");
+    const obj=await gunzipBytes(new Uint8Array(await file.arrayBuffer()));
+    return Array.isArray(obj.nodes)?{big:obj}:{small:obj};
+  }
+  step("读取 JSON…");
+  const obj=JSON.parse(await file.text());
+  return Array.isArray(obj.nodes)?{big:obj}:{small:obj};
+}
+
+function resUrl(file){ return RESOURCE_BASE ? RESOURCE_BASE.replace(/\/$/,"")+"/"+file : file; }
+
+async function fetchJson(file){
+  const resp = await fetch(resUrl(file), {cache:"no-store"});
+  if(!resp.ok) throw new Error("HTTP "+resp.status+"："+file);
+  const buf = await resp.arrayBuffer();
+  let text;
+  if(file.endsWith(".gz") && typeof DecompressionStream !== "undefined"){
+    const ds = new DecompressionStream("gzip");
+    const stream = new Blob([buf]).stream().pipeThrough(ds);
+    text = await new Response(stream).text();
+  } else {
+    text = new TextDecoder().decode(buf);
+  }
+  return JSON.parse(text);
+}
+function loadScript(src){
+  return new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src=src;
+    s.onload=()=>resolve();
+    s.onerror=()=>{ s.remove(); reject(new Error("未找到 "+src)); };
+    document.head.appendChild(s);
+  });
+}
+
+
+/* ===== 坐标资源外置：Gitee paternal-tree-typing，首次运行时载入 ===== */
+const EXT_RES_DEFAULT_REPO = "mothdna/paternal-tree-typing";
+const EXT_RES_FILES = {
+  tree: "res_tree.zip",
+  hg19: "res_hg19.zip",
+  hg38: "res_hg38.zip",
+  t2t:  "res_t2t.zip"
+};
+let REF_TASK = null, REF_READY = false, REF_ERR = "";
+
+function extResRepo(){
+  try{ return localStorage.getItem("ytree_res_repo") || EXT_RES_DEFAULT_REPO; }
+  catch(e){ return EXT_RES_DEFAULT_REPO; }
+}
+
+async function giteeContentsBytes(repo, file, timeoutMs){
+  const ctrl = ("AbortController" in window) ? new AbortController() : null;
+  const timer = setTimeout(()=>{ if(ctrl) ctrl.abort(); }, timeoutMs || 30000);
+  try{
+    const url = `https://gitee.com/api/v5/repos/${repo}/contents/${encodeURIComponent(file)}`;
+    const r = await fetch(url, {cache:"no-store", signal:ctrl?ctrl.signal:undefined});
+    if(!r.ok) throw new Error(`${file}：Gitee API HTTP ${r.status}`);
+    const j = await r.json();
+    if(!j || !j.content) throw new Error(`${file}：仓库返回内容为空`);
+    return b64ToBytes(j.content);
+  } finally { clearTimeout(timer); }
+}
+
+function zipJsonEntryOf(u8, stem){
+  const z = zipEntries(u8);
+  const names = z.names();
+  const entry = names.find(n=>{
+    const base = n.split("/").pop();
+    return base === stem + ".json" || base === stem + ".json.gz";
+  });
+  if(!entry) throw new Error(`${stem}.zip 内未找到 ${stem}.json`);
+  return [z, entry];
+}
+
+async function parseZipJson(u8, stem){
+  const [z, entry] = zipJsonEntryOf(u8, stem);
+  const bytes = await z.read(entry);
+  return entry.endsWith(".gz") ? await gunzipBytes(bytes) : JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function installSmallResources(asmObjects, treeObj, label){
+  const assemblies = {};
+  for(const a of ASM_ORDER){
+    const o = asmObjects[a];
+    if(!o || !Array.isArray(o.snps) || !o.snps.length) throw new Error("缺少 "+ASM_LABEL[a]+" 坐标资源");
+    assemblies[a] = {label:o.label || ASM_LABEL[a], snps:o.snps};
+  }
+  if(!treeObj || !treeObj.children || !Object.keys(treeObj.children).length) throw new Error("参考树 children 为空");
+  REF = {
+    meta: {tool:"Y-haplogroup", source:label || "external"},
+    assemblies,
+    children: treeObj.children,
+    root: treeObj.root || "Root",
+    __external: true
+  };
+  normalizeRef(); initRef(); refreshAsmSelect();
+  REF_READY = true; REF_ERR = "";
+}
+
+function installEmbeddedSmall(obj){
+  REF = obj;
+  REF.__external = false;
+  normalizeRef(); initRef(); refreshAsmSelect();
+  REF_READY = true; REF_ERR = "";
+}
+
+async function trySidecarSmall(onStep){
+  if(onStep) onStep("查找同目录坐标资源脚本…");
+  if(window.__YTREE_SMALL__ === undefined){
+    try{ await loadScript(RES_PACK_SMALL); }catch(e){ return false; }
+  }
+  if(window.__YTREE_SMALL__ === undefined) return false;
+  if(onStep) onStep("解压同目录坐标资源脚本…");
+  const obj = await gunzipB64(window.__YTREE_SMALL__);
+  if(!obj || !obj.assemblies) return false;
+  installEmbeddedSmall(obj);
+  return true;
+}
+
+async function loadExternalSmall(onStep){
+  const repo = extResRepo();
+  const specs = [
+    {key:"tree", file:EXT_RES_FILES.tree, stem:"res_tree"},
+    {key:"hg19", file:EXT_RES_FILES.hg19, stem:"res_hg19"},
+    {key:"hg38", file:EXT_RES_FILES.hg38, stem:"res_hg38"},
+    {key:"t2t", file:EXT_RES_FILES.t2t, stem:"res_t2t"}
+  ];
+  let done = 0;
+  const tasks = specs.map(async spec=>{
+    const bytes = await giteeContentsBytes(repo, spec.file, 30000);
+    const obj = await parseZipJson(bytes, spec.stem);
+    done++;
+    if(onStep) onStep(`载入坐标资源 ${done}/${specs.length}…`, 18 + done * 3, `${repo} · ${spec.file}`);
+    return {key:spec.key, obj};
+  });
+  const settled = await Promise.allSettled(tasks);
+  const got = {}, errors = [];
+  settled.forEach((r,i)=>{
+    if(r.status === "fulfilled") got[r.value.key] = r.value.obj;
+    else errors.push(`${specs[i].file}：${(r.reason && r.reason.message) || r.reason}`);
+  });
+  if(errors.length) throw new Error(errors.join("；"));
+  if(onStep) onStep("解析坐标树与三套 SNP 表…", 31, "hg19 / hg38 / T2T");
+  installSmallResources(got, got.tree, `Gitee · ${repo}`);
+}
+
+async function ensureRefLoaded(quiet){
+  if(REF_READY) return true;
+  if(REF_TASK) return REF_TASK;
+  REF_TASK = (async()=>{
+    const say = (t,pct,sub)=>{ if(!quiet) statusSet(t,pct,sub); };
+    if(window.__REF_GZ__){
+      say("解压内嵌坐标资源…", 18, "兼容全包版");
+      try{ installEmbeddedSmall(await gunzipB64(window.__REF_GZ__)); return true; }
+      catch(e){ REF_ERR = "内嵌坐标资源解压失败：" + (e.message||e); }
+    }
+    try{
+      say("载入坐标资源（Gitee）…", 18, `${extResRepo()} · hg19 / hg38 / T2T + 树`);
+      await loadExternalSmall((t,pct,sub)=>say(t,pct,sub));
+      return true;
+    }catch(e){
+      REF_ERR = (e && e.name === "AbortError") ? "Gitee 连接超时" : (e && e.message || String(e));
+    }
+    try{
+      say("Gitee 不可用，尝试同目录资源…", 40, "resources/ytree_small.js");
+      if(await trySidecarSmall(t=>say(t, null))) return true;
+    }catch(e){
+      REF_ERR += "；同目录资源：" + (e.message||e);
+    }
+    return false;
+  })();
+  try{ return await REF_TASK; }
+  finally{ REF_TASK = null; }
+}
+
+// 载入资源后统一收尾：填小树、填大树、刷新下拉框与提示
+async function applyPack(out, srcLabel){
+  const box=$("result");
+  if(out.small){
+    REF=out.small;
+    if(!REF.assemblies && out["res_hg19"]){
+      REF.assemblies={};
+      for(const a of ASM_ORDER){
+        const o=out["res_"+a]||out["res_"+a];
+        if(o) REF.assemblies[a]=o;
+      }
+      const tree=out["res_tree"];
+      if(tree){ REF.children=tree.children||REF.children; REF.root=tree.root||REF.root; }
+    }
+    normalizeRef(); initRef(); refreshAsmSelect();
+  }
+  if(out.big) await buildBigFromObjAsync(out.big);
+  const parts=[];
+  if(REF) parts.push(`小树 ${cur.snps.length} 位点`);
+  if(BIG.loaded) parts.push(`大树 ${BIG.snps.length} 位点`);
+  const asmTxt=availableAsm().length?availableAsm().map(a=>ASM_LABEL[a]).join("、"):"（未载入小树坐标表，仅按大树参考计算）";
+  box.innerHTML=`<div class="card">参考资源已就绪${srcLabel?`（${srcLabel}）`:""}：${asmTxt}，${parts.join("，")}。载入基因型文件或 BAM 后开始分型。</div>`;
+  if(lastInput.trim()) run(lastInput);
+}
+
+function pickBigFile(name){
+  const n=(name||"").toLowerCase();
+  if(/ftdna/.test(n)) return "ftdna";
+  return null;
+}
+
+function warn(t){ return `<div class="card warn">${t}</div>`; }
+
+// Gitee 仓库（API 返回 Access-Control-Allow-Origin:*，file:// 页面也能跨域取到）
+const GITEE_REPO = localStorage.getItem("ytree_gitee_repo") || "mothdna/chip-data-studio";
+const GITEE_PACK = localStorage.getItem("ytree_gitee_pack") || "Y_tree_resources_v1.5.5.zip";
+const GITEE_API = `https://gitee.com/api/v5/repos/${GITEE_REPO}/contents/`;
+
+function b64ToBytes(b64){
+  const bin=atob(b64.replace(/\s+/g,""));
+  const u8=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  return u8;
+}
+
+// 从 Gitee API 拉 zip → 浏览器内解压 → 大树（带超时，网络不通时快速降级到引导面板）
+async function loadGiteeBig(onProgress, timeoutMs){
+  const box=$("result");
+  const step=t=>onProgress?onProgress(t):null;
+  const ctrl=("AbortController" in window)?new AbortController():null;
+  const timer=setTimeout(()=>{ if(ctrl) ctrl.abort(); }, timeoutMs||20000);
+  try{
+    step("连接 Gitee 仓库…");
+    const r=await fetch(GITEE_API+GITEE_PACK,{cache:"no-store", signal:ctrl?ctrl.signal:undefined});
+    if(!r.ok) throw new Error("Gitee API HTTP "+r.status);
+    step("接收资源包（约 10 MB）…");
+    const j=await r.json();
+    if(!j.content) throw new Error("仓库返回内容为空");
+    const u8=b64ToBytes(j.content);
+    step("解压资源包…");
+    const z=zipEntries(u8);
+    const entry=(z.names().find(n=>/ftdna.*\.json\.gz$/.test(n))||z.names().find(n=>/ftdna.*\.json$/.test(n)));
+    if(!entry) throw new Error("资源包内没有 FTDNA 大树");
+    const bytes=await z.read(entry);
+    step("解析 FTDNA 大树…");
+    const obj=entry.endsWith(".gz")?await gunzipBytes(bytes):JSON.parse(new TextDecoder().decode(bytes));
+    await buildBigFromObjAsync(obj);
+    return obj;
+  }finally{ clearTimeout(timer); }
+}
+
+// 资源缺失时的引导面板：三条离线可用路径，不再静默卡在占位
+function packGuide(reason){
+  return `<div class="card warn">
+    <div style="font-weight:600;margin-bottom:6px">FTDNA 大树尚未载入：${reason||"未找到资源"}</div>
+    <div style="line-height:1.9">
+      1）自动：本页会优先尝试 Gitee 仓库 <code>${GITEE_REPO}</code> 的 <code>${GITEE_PACK}</code>（API 带 CORS 头，可跨域）。<br>
+      2）本地：把 <code>resources/ytree_big.js</code> 放到本 HTML 同目录的 <code>resources/</code> 下，双击即自动载入。<br>
+      3）若仍失败，请检查网络，或把 <code>resources/ytree_big.js</code> 放到同目录；本工具只提供瘦版。
+    </div></div>`;
+}
+
+async function loadRemoteBig(key){
+  const box=$("result");
+  try{
+    statusSet("从 Gitee 载入 FTDNA 大树…",null,"约 10 MB");
+    await loadGiteeBig(t=>statusSet(t,null));
+    box.innerHTML=`<div class="card">已载入 FTDNA 大树：${BIG.snps.length} 位点（${BIG.meta.label}）。载入基因型或 BAM 即可出双参考结果。</div>`;
+    statusDone("大树就绪", `${BIG.snps.length} 位点 · v${TOOL_VERSION}`);
+    if(lastInput.trim()) run(lastInput);
+    return true;
+  }catch(err){
+    box.innerHTML=packGuide(`自动拉取失败：${err&&err.message||err}`);
+    statusFail("大树载入失败", err&&err.message||String(err));
+    return false;
+  }
+}
+
+async function trySidecarBig(onStep){
+  if(onStep) onStep("查找同目录资源脚本…");
+  if(window.__YTREE_BIG__===undefined){
+    try{ await loadScript(RES_PACK_BIG); }catch(e){ return false; }
+  }
+  if(window.__YTREE_BIG__===undefined) return false;
+  if(onStep) onStep("解压同目录大树脚本…");
+  await buildBigFromObjAsync(await gunzipB64(window.__YTREE_BIG__));
+  return true;
+}
+
+/* 大树按需载入：只在用户真正开始分析时执行，结果缓存在内存，后续复用 */
+let BIG_TASK=null, BIG_ERR="";
+async function ensureBigLoaded(quiet){
+  if(BIG.loaded) return true;
+  if(BIG_TASK) return BIG_TASK;
+  BIG_TASK=(async()=>{
+    const say=(t,pct)=>{ if(!quiet) statusSet(t,pct); };
+    if(window.__BIG_GZ__){
+      say("解压内嵌 FTDNA 大树…",62);
+      try{ await buildBigFromObjAsync(await gunzipB64(window.__BIG_GZ__)); return true; }
+      catch(e){ BIG_ERR="内嵌大树解压失败："+(e.message||e); return false; }
+    }
+    try{
+      await loadGiteeBig(t=>{ if(!quiet) statusSet(t,null); }, 20000);
+      return true;
+    }catch(e){ BIG_ERR=(e&&e.name==="AbortError")?"Gitee 连接超时":(e&&e.message||String(e)); }
+    try{
+      if(await trySidecarBig(t=>say(t,null))) return true;
+    }catch(e){ BIG_ERR += "；同目录大树脚本："+(e.message||e); }
+    return false;
+  })();
+  return BIG_TASK;
+}
+
+// 启动只建立空参考骨架；坐标资源与大树都留到首次「开始分型」时再载入
+async function boot(){
+  const box=$("result");
+  REF = {
+    meta: {tool:"Y-haplogroup", source:"Gitee 外部资源（待载入）"},
+    assemblies: {
+      hg19:{label:ASM_LABEL.hg19, snps:[]},
+      hg38:{label:ASM_LABEL.hg38, snps:[]},
+      t2t:{label:ASM_LABEL.t2t, snps:[]}
+    },
+    children: {},
+    root: "Root",
+    __external: true
+  };
+  curAsm="hg19"; cur={byHg:{},byRs:{},snps:[]}; children={}; ROOT="Root";
+  refreshAsmSelect();
+  box.innerHTML=`<div class="card">坐标资源未内嵌。首次点「开始分型」时从 Gitee 仓库 <code>${extResRepo()}</code> 载入 hg19 / hg38 / T2T 三套 SNP 表与参考树，并同时载入 FTDNA 大树；之后缓存在内存复用。基因型与 BAM 不上传。</div>`;
+  statusReset();
+}
+
+window.warn = warn;
+boot();
+
+/* ================= 基因型解析 ================= */
+function parseCall(g){
+  if(g==null) return new Set();
+  g=String(g).trim().toUpperCase().replace(/\s/g,"");
+  if(["--","00","0",".","NA","N","-",""].includes(g)) return new Set();
+  const set=new Set();
+  for(const c of g) if(VALID.has(c)) set.add(c);
+  return set;
+}
+
+/* 解析输入文本 → posCall, rsCall, 统计 */
+function parseInput(text){
+  const posCall={}, rsCall={};
+  let ySites=0, yCalled=0, xHet=0, total=0;
+  const lines=text.split(/\r?\n/);
+  const isVcf = lines.some(l=>/^#CHROM\b/.test(l));
+  for(let raw of lines){
+    if(!raw.trim()) continue;
+    if(raw.startsWith("##")) continue;
+    let f;
+    if(isVcf){ f=raw.split("\t"); }
+    else { f=raw.includes("\t")?raw.split("\t"):raw.split(/\s+/); }
+    if(isVcf){
+      if(/^#CHROM/.test(raw)) continue;
+      if(f.length<5) continue;
+      const chrom=f[0], pos=f[1], ref=f[3], alt=f[4];
+      if(!/^(chr)?Y$|^24$/.test(chrom)) continue;
+      const gt = f.length>9 ? f[9].split(":")[0] : "";
+      if(!/[0-9]/.test(gt)) continue;
+      const alts=alt.split(",").filter(a=>a&&a!="<*>");
+      const alleles=[];
+      gt.split(/[|\/]/).forEach(idx=>{
+        if(idx===""||idx===".") return;
+        const i=+idx;
+        if(i===0) alleles.push(ref);
+        else if(alts[i-1]) alleles.push(alts[i-1]);
+      });
+      const S=new Set(alleles.filter(a=>a&&a.length===1&&VALID.has(a[0])).map(a=>a[0]));
+      ySites++;
+      if(S.size){ yCalled++; if(/^\d+$/.test(pos)) posCall[+pos]=S; }
+    } else {
+      if(/^#/.test(raw)) continue;
+      if(f.length<4) continue;
+      const rsid=f[0].trim(), chrom=f[1].trim(), pos=f[2].trim(), geno=f[3].trim();
+      total++;
+      if(/^(chr)?Y$|^24$/.test(chrom)){
+        ySites++;
+        const S=parseCall(geno);
+        if(S.size){ yCalled++; if(/^\d+$/.test(pos)) posCall[+pos]=S; if(rsid.toLowerCase().startsWith("rs")) rsCall[rsid.toLowerCase()]=S; }
+      } else if(/^(chr)?X$/.test(chrom)){
+        const S=parseCall(geno);
+        if(S.size===2) xHet++;
+      }
+    }
+  }
+  return {posCall,rsCall,stat:{ySites,yCalled,xHet,total,isVcf}};
+}
+
+function stateOf(snp,posCall,rsCall){
+  let S=posCall[snp.p];
+  if(S===undefined && snp.rs) S=rsCall[snp.rs.toLowerCase()];
+  if(S==null) return "missing";
+  const {anc,der}=snp;
+  if(S.has(der)&&S.has(anc)) return "hetero";
+  if(S.has(der)) return "derived";
+  if(S.has(anc)) return "ancestral";
+  return "other";
+}
+
+/* ================= 分型内核（分块让出主线程，避免大树遍历时页面卡死） ================= */
+const EMPTY={derived:[],ancestral:[],hetero:[],other:[],missing:[]};
+const yieldTick=()=>new Promise(r=>setTimeout(r,0));
+
+function tolOpts(){
+  const v=($("tolSelect")||{}).value||"auto";
+  if(v==="auto") return {tol:0,pct:0.15,strictPath:false,aggressive:true,mode:"auto"};
+  if(v==="2pct") return {tol:0,pct:0.02,strictPath:true,aggressive:false,mode:"2pct"};
+  return {tol:parseInt(v,10)||0,pct:0,strictPath:true,aggressive:false,mode:v};
+}
+
+function isAmbiguousClade(name){
+  const s=String(name||"").toLowerCase();
+  return s.includes("or") || s.includes("~");
+}
+
+async function classifyTree(byHg, children, root, posCall, rsCall, label, pct0, pct1, opts){
+  const o=opts||tolOpts();
+  const detail={}, active=[], parent={[root]:null}, depth={[root]:0};
+  const direct={}, pathD={[root]:0}, pathA={[root]:0}, pathC={[root]:0}, pathH={[root]:0}, pathX={[root]:0};
+  let work=0;
+  const assess=async(hg)=>{
+    if(detail[hg]) return detail[hg];
+    const variants=byHg[hg];
+    if(!variants||!variants.length) return detail[hg]=EMPTY;
+    const res={derived:[],ancestral:[],hetero:[],other:[],missing:[]};
+    for(const s of variants){
+      res[stateOf(s,posCall,rsCall)].push(s);
+      if(++work>=5000){ work=0; await yieldTick(); }
+    }
+    return detail[hg]=res;
+  };
+  const visited=new Set([root]), order=[], q=[root];
+  let nodes=0;
+  while(q.length){
+    const n=q.shift(); order.push(n);
+    const r=await assess(n), par=parent[n];
+    const st={D:r.derived.length,A:r.ancestral.length,C:r.other.length,H:r.hetero.length,X:r.missing.length,total:r.derived.length+r.ancestral.length+r.hetero.length+r.other.length+r.missing.length};
+    direct[n]=st;
+    pathD[n]=(par!=null?pathD[par]:0)+st.D;
+    pathA[n]=(par!=null?pathA[par]:0)+st.A;
+    pathC[n]=(par!=null?pathC[par]:0)+st.C;
+    pathH[n]=(par!=null?pathH[par]:0)+st.H;
+    pathX[n]=(par!=null?pathX[par]:0)+st.X;
+    if(st.D||st.A||st.C||st.H) active.push(n);
+    (children[n]||[]).forEach(k=>{
+      if(visited.has(k)) return;
+      visited.add(k); parent[k]=n; depth[k]=depth[n]+1; q.push(k);
+    });
+    if(++nodes%3000===0){
+      const total=Math.max(1,Object.keys(byHg).length);
+      const pct=pct0!=null?pct0+(pct1-pct0)*Math.min(1,nodes/total):null;
+      statusSet(`${label||"分型"}：已处理 ${nodes} 个节点`, pct);
+      await yieldTick();
+    }
+  }
+  const pathNodes=n=>{ const arr=[]; let c=n,g=0; while(c!=null && g++<600){ arr.unshift(c); c=parent[c]; } return arr; };
+  const candidates=[];
+  let best=null, bestS=null;
+  for(const n of order){
+    if(isAmbiguousClade(n)) continue;                   // P1orK2b2a / ~ 等未定支系不进候选
+    const st=direct[n];
+    if(st.D+st.H*0.5<1) continue;                       // 候选支系：自身至少 1 个衍生（或 2 个杂合）
+    const allow=o.tol+Math.floor(pathD[n]*o.pct);
+    const sc={D:pathD[n],A:pathA[n],C:pathC[n],H:pathH[n],X:pathX[n],
+              score:pathD[n]+0.5*pathH[n]-1.5*pathA[n]-2.5*pathC[n],depth:depth[n]};
+    const cand={ni:n,s:sc,directD:st.D,directA:st.A,directC:st.C,directH:st.H};
+    candidates.push(cand);
+    if((!o.strictPath || pathA[n]<=allow) &&
+       (!bestS || sc.score>bestS.score ||
+        (sc.score===bestS.score && (sc.depth>bestS.depth || (sc.depth===bestS.depth && sc.D>bestS.D))))) {
+      best=n; bestS=sc;
+    }
+  }
+  if(!best){ best=root; bestS={D:0,A:0,C:0,H:0,X:0,score:0,depth:0}; }
+  const scoredBest=best;
+  // 自动档：沿主链继续下探到有衍生命中、且没有强反证的最深子节点
+  if(o.aggressive && best!=null){
+    let deep=null;
+    for(const r of candidates){
+      if(r.ni===best) continue;
+      const anc=pathNodes(r.ni);
+      if(anc.indexOf(best)<0) continue;                 // 必须在当前最优节点下游
+      if(r.directD<1 || r.directC!==0 || r.directA>1) continue;
+      const acLimit=Math.max(1,Math.floor(r.s.D*0.15));
+      if(r.s.A+r.s.C>acLimit) continue;
+      if(r.s.D<=bestS.D) continue;
+      if(!deep || r.s.D>deep.s.D ||
+         (r.s.D===deep.s.D && (r.s.depth>deep.s.depth ||
+          (r.s.depth===deep.s.depth && (r.directD>deep.directD ||
+           (r.directD===deep.directD && r.s.A<deep.s.A)))))) deep=r;
+    }
+    if(deep){ best=deep.ni; bestS=deep.s; }
+  }
+  candidates.sort((a,b)=> b.s.score-a.s.score || b.s.depth-a.s.depth || b.s.D-a.s.D);
+  let branchConflict=null;
+  if(candidates.length>1){
+    const top=candidates[0], second=candidates[1];
+    if(top.s.score===second.s.score && top.ni!==second.ni){
+      const a1=pathNodes(top.ni), a2=pathNodes(second.ni);
+      const shared=a1.some(x=>a2.indexOf(x)>=0);
+      const sameLine=a1.indexOf(second.ni)>=0 || a2.indexOf(top.ni)>=0;
+      if(shared && !sameLine) branchConflict=[top.ni,second.ni];
+    }
+  }
+  const observed=bestS.D+bestS.A+bestS.C+bestS.H;
+  let coverage=(observed+bestS.X)>0 ? observed/(observed+bestS.X) : 0;
+  const conflictRate=observed>0 ? (bestS.A+2*bestS.C)/observed : 1;
+  const yObs=Number.isFinite(o.yObs)?o.yObs:Infinity;
+  const sparseY=yObs<2;
+  const weakPaternal=bestS.D<2 && coverage<0.02;
+  const noEvidence=bestS.D===0 || sparseY || weakPaternal;
+  const deepened=o.aggressive===true && scoredBest!==best;
+  let chain=noEvidence?[]:pathNodes(best);
+  if(noEvidence){ best=root; bestS={D:0,A:0,C:0,H:0,X:0,score:0,depth:0}; coverage=0; chain=[]; }
+  return {chain,detail,derT:pathD,ancT:pathA,otherT:pathC,hetT:pathH,missT:pathX,
+          best,visited,active,bestStats:bestS,coverage,conflictRate,noEvidence,deepened,
+          ranked:candidates,branchConflict,yObs};
+}
+async function classify(posCall,rsCall){ return await classifyTree(cur.byHg, children, ROOT, posCall, rsCall, "ISOGG 小树分型", 50, 78); }
+
+/* ================= 展示 ================= */
+let lastResult=null, lastInput="";
+
+function confLevel(res){
+  const s=res.bestStats||{D:0,A:0,C:0,H:0,X:0};
+  const observed=s.D+s.A+s.C+s.H;
+  const cr=observed>0?(s.A+2*s.C)/observed:1;
+  if(res.noEvidence){
+    let note="没有形成任何父系支系的衍生位点支持，父系无法判定";
+    if(res.yObs<2) note=`Y 位点过少（仅 ${res.yObs} 个），无法可靠判定父系`;
+    else if(s.D<2 && res.coverage<0.02) note="仅 1 个衍生位点且覆盖过低，无法可靠判定父系";
+    return {k:"low",t:"未检出",note};
+  }
+  if(s.D>=3 && cr<=0.08 && s.C===0 && res.coverage>=0.25){
+    return {k:"high",t:"高置信",note:"多个衍生位点沿同一路径支持"+(s.A?`；有 ${s.A} 个祖先型弱冲突位点（冲突率 ${(cr*100).toFixed(1)}%），芯片低覆盖下可接受`:"，未发现明显冲突")};
+  }
+  if(s.D>=2 && cr<=0.25){
+    return {k:"mid",t:"中等置信",note:`证据链成立；有 ${s.A} 个祖先型弱冲突位点（冲突率 ${(cr*100).toFixed(1)}%），芯片低覆盖下可接受`};
+  }
+  if(s.D>=1){
+    return {k:"low",t:"低置信 · 仅供参考",note:`仅 ${s.D} 个衍生位点支持；冲突率 ${(cr*100).toFixed(1)}%，建议补充检测`};
+  }
+  return {k:"low",t:"未检出",note:"没有形成任何父系支系的衍生位点支持，父系无法判定"};
+}
+
+function pickAssembly(posCall){
+  let best=null,bestHit=-1;
+  ASM_ORDER.forEach(a=>{
+    const bag=REF.assemblies&&REF.assemblies[a]; if(!bag||!(bag.snps||[]).length) return;
+    let hit=0; (bag.snps||[]).forEach(s=>{ if(posCall[s.p!=null?s.p:s[2]]) hit++; });
+    if(hit>bestHit){bestHit=hit;best=a;}
+  });
+  return best;
+}
+
+async function run(text){
+  if(RUNNING) return;
+  RUNNING=true; $("btnRun").disabled=true; STATUS_T0=performance.now();
+  $("result").innerHTML="";
+  try{
+    statusSet("读取基因型数据…",15,`输入 ${(text.length/1024).toFixed(0)} KB`);
+    await new Promise(r=>setTimeout(r,15));
+    const {posCall,rsCall,stat}=parseInput(text);
+    if(stat.yCalled===0){
+      $("result").innerHTML=`<div class="card warn">未在输入中检测到有效 chrY 位点。请确认文件为男性样本且染色体列包含 Y / 24 / chrY。</div>`;
+      statusFail("未检测到有效 chrY 位点","请确认文件为男性样本，染色体列含 Y / 24 / chrY");
+      return;
+    }
+    statusSet("载入坐标参考资源…",18, "hg19 / hg38 / T2T · 首次从 Gitee 载入");
+    const refTask=ensureRefLoaded();
+    const bigTask=ensureBigLoaded(true);   // 大树后台并行，不抢占状态栏
+    const refOK=await refTask;
+    if(!refOK) throw new Error("坐标资源载入失败："+(REF_ERR||"未知错误"));
+    const ba=pickAssembly(posCall);
+    if(ba&&ba!==curAsm) switchAsm(ba);
+    if(!cur.snps.length) throw new Error("当前坐标版本的参考 SNP 表为空");
+
+    statusSet("等待 FTDNA 大树参考…",42, BIG.loaded?"已缓存，直接复用":"首次载入约 10 MB，仅下载一次");
+    const bigOK=await bigTask;
+    if(!bigOK) statusSub(`大树未载入：${BIG_ERR}（本次只出 ISOGG 结果）`);
+
+    await finishClassify(posCall,rsCall,stat);
+  }catch(err){
+    statusFail("分型失败", err&&err.message||String(err));
+    $("result").innerHTML=warn("分型失败："+(err&&err.message||err));
+  }finally{
+    RUNNING=false; $("btnRun").disabled=false;
+  }
+}
+
+function summarizeTree(res, snps){
+  const best=res.best;
+  let covered=0;
+  for(const hg in res.detail){
+    const d=res.detail[hg];
+    covered+=d.derived.length+d.ancestral.length+d.hetero.length+d.other.length;
+  }
+  const coverPct=snps.length?100*covered/snps.length:0;
+  const s=res.bestStats||{D:0,A:0,C:0,H:0,X:0};
+  const der=s.D, anc=s.A, other=s.C||0, hetero=s.H||0, missing=s.X||0;
+  const conf=confLevel(res);
+  let extra=0;
+  if(!res.noEvidence){
+    const pathSet=new Set(res.chain);
+    for(const hg in res.detail){
+      if(pathSet.has(hg)) continue;
+      const d=res.detail[hg];
+      extra+=d.derived.length+d.hetero.length;
+    }
+  }
+  return {res,best,chain:res.chain,der,anc,other,hetero,missing,derived:der,ancestral:anc,
+          conf,confidence:conf.t,confNote:conf.note,covered,coverPct,
+          pathCoverage:res.coverage,conflictRate:res.conflictRate,extraCount:extra,
+          noEvidence:res.noEvidence,deepened:res.deepened,branchConflict:res.branchConflict,yObs:res.yObs};
+}
+
+async function finishClassify(posCall,rsCall,stat){
+  const opts=tolOpts(); opts.yObs=stat.ySites;
+  statusSet("ISOGG 小树分型…",50,`${cur.snps.length} 位点参考`);
+  const small=summarizeTree(await classifyTree(cur.byHg,children,ROOT,posCall,rsCall,"ISOGG 小树分型",50,78,opts), cur.snps);
+  let big=null, bigPos={};
+  if(BIG.loaded){
+    statusSet("FTDNA 大树分型…",78,`${BIG.snps.length} 位点参考`);
+    bigPos=(curAsm==="hg38")?posCall:(curAsm==="hg19"?liftPosCall(posCall,"hg19","hg38"):{});
+    big=summarizeTree(await classifyTree(BIG.byHg,BIG.children,BIG.root,bigPos,{}, "FTDNA 大树分型",78,96,opts), BIG.snps);
+  }
+  lastResult={stat,small,big,posCall,rsCall,bigPos};
+  statusSet("整理结果…",97);
+  await new Promise(r=>setTimeout(r,10));
+  render();
+  const s=((performance.now()-STATUS_T0)/1000);
+  statusDone("分型完成", `${small.best}${big?` / ${big.best}`:""} · 用时 ${s<60?s.toFixed(1)+"s":fmtSec(s)} · v${TOOL_VERSION}`);
+  statusHide();
+}
+
+/* ================= BAM 直读 pileup（与命令行口径一致） ================= */
+const BAM_MIN_DEPTH=3, BAM_HET_FRAC=0.20, BAM_MIN_MAPQ=20, BAM_MIN_BAQ=20;
+const ASM_Y_LEN={hg19:59373566,hg38:57227415,t2t:62460029};
+const CIGAR_MATCH=new Set([0,7,8]);
+
+function detectAssemblyByLen(yLen,tol=100000){
+  if(!yLen) return null;
+  const hits=ASM_ORDER.filter(a=>Math.abs(ASM_Y_LEN[a]-yLen)<=tol);
+  return hits.length===1?hits[0]:null;
+}
+function yRefIdOf(header){
+  for(const k of ["Y","chrY","24","chr24"]) if(k in header.chrToIndex) return header.chrToIndex[k];
+  const ent=header.indexToChr.find(x=>/y$/i.test(x.refName));
+  return ent?header.chrToIndex[ent.refName]:null;
+}
+function pileupRecord(r,yRefId,target,counts){
+  if(yRefId!=null && r.ref_id!==yRefId) return;
+  if(r.isSegmentUnmapped()||r.isSecondary()||r.isSupplementary()||r.isDuplicate()) return;
+  const mq=r.mq; if(mq==null||mq<BAM_MIN_MAPQ) return;
+  const seq=r.seq; if(!seq) return;
+  const qual=r.qual, cigar=r.NUMERIC_CIGAR;
+  let q=0, rp=r.start;
+  for(let i=0;i<cigar.length;i++){
+    const code=cigar[i], op=code&15, len=code>>4;
+    if(CIGAR_MATCH.has(op)){
+      for(let k=0;k<len;k++){
+        const pos1=rp+1;
+        if(target.has(pos1)){
+          const b=seq[q]?seq[q].toUpperCase():"";
+          if(VALID.has(b) && (qual==null||qual[q]>=BAM_MIN_BAQ)){
+            let c=counts.get(pos1); if(!c){c={};counts.set(pos1,c);}
+            c[b]=(c[b]||0)+1;
+          }
+        }
+        q++; rp++;
+      }
+    } else if(op===1||op===4){ q+=len; }
+    else if(op===2||op===3){ rp+=len; }
+  }
+}
+function callFromCounts(counts){
+  const posCall={}; let called=0;
+  for(const [pos1,c] of counts){
+    const depth=Object.values(c).reduce((a,b)=>a+b,0);
+    if(depth<BAM_MIN_DEPTH) continue;
+    const order=Object.entries(c).sort((a,b)=>b[1]-a[1]);
+    const alleles=new Set([order[0][0]]);
+    if(order.length>1 && depth>=4){
+      const [minor,minorN]=order[1];
+      if(minorN/depth>=BAM_HET_FRAC) alleles.add(minor);
+    }
+    posCall[Number(pos1)]=alleles; called++;
+  }
+  return {posCall,called};
+}
+
+async function runBam(bamFile){
+  const YB=window.YBam;
+  if(!YB){ $("result").innerHTML=`<div class="card warn">BAM 解析模块未载入，无法直读 BAM。</div>`; return; }
+  if(RUNNING) return;
+  RUNNING=true; $("btnRun").disabled=true; STATUS_T0=performance.now();
+  $("result").innerHTML="";
+  try{
+    statusSet("准备解析 BAM…",5,`${bamFile.name} · ${(bamFile.size/1048576).toFixed(1)} MB`);
+    const bigTask=ensureBigLoaded(true);   // 大树在后台并行下载/解压，不抢占状态栏
+    await new Promise(r=>setTimeout(r,60));
+    let headerRef=null;
+    const gen=YB.streamBamRecords({bamFilehandle:new YB.BlobFile(bamFile), onHeader:h=>{headerRef=h;}});
+    let first=await gen.next();
+    if(!headerRef) throw new Error("无法解析 BAM 头部，请确认文件为有效 BAM。");
+    const yRefId=yRefIdOf(headerRef);
+    const ent=yRefId!=null?headerRef.indexToChr[yRefId]:null;
+    const yLen=ent?ent.length:null;
+    let asm=detectAssemblyByLen(yLen);
+    const asmNote=asm?ASM_LABEL[asm]:"坐标长度无法唯一判定，已回退 hg19，请在下拉框手动核对";
+    if(!asm) asm="hg19";
+    statusSet("载入坐标参考资源…",10, "hg19 / hg38 / T2T · 首次从 Gitee 载入");
+    const refOK=await ensureRefLoaded();
+    if(!refOK) throw new Error("坐标资源载入失败："+(REF_ERR||"未知错误"));
+    switchAsm(asm);
+    const target=new Set(cur.snps.map(s=>s[2]));
+    if(BIG.loaded) BIG.snps.forEach(s=>target.add(s[2]));
+    statusSet("读取 chrY 位点…",12,`已识别 ${asmNote}`);
+    const counts=new Map(); let batches=0;
+    const consume=batch=>{ for(const r of (batch||[])) pileupRecord(r,yRefId,target,counts); };
+    consume(first.value);
+    while(!first.done){
+      first=await gen.next(); consume(first.value);
+      if(++batches%20===0) statusSet("读取 chrY 位点…",null,`已处理 ${batches} 个数据块 · 命中 ${counts.size} 位点`);
+    }
+    const {posCall,called}=callFromCounts(counts);
+    if(called===0){
+      $("result").innerHTML=`<div class="card warn">未在 BAM 中检测到达到深度门槛的 chrY 位点。${asmNote}</div>`;
+      statusFail("BAM 未得到有效位点", asmNote);
+      return;
+    }
+    const stat={ySites:target.size, yCalled:called, xHet:0, total:target.size, isBam:true, assembly:asm, assemblyNote:asmNote, yLen};
+    statusSet("等待 FTDNA 大树参考…",38, BIG.loaded?"已就绪":(BIG_ERR||"首次载入约 10 MB"));
+    const bigOK=await bigTask;
+    if(!bigOK) statusSub(`大树未载入：${BIG_ERR}（本次只出 ISOGG 结果）`);
+    await finishClassify(posCall,{},stat);
+  }catch(err){
+    $("result").innerHTML=`<div class="card warn">BAM 解析失败：${err.message}</div>`;
+    statusFail("BAM 解析失败", err&&err.message||String(err));
+  }finally{
+    RUNNING=false; $("btnRun").disabled=false;
+  }
+}
+
+function pill(st){
+  const map={derived:"der",ancestral:"anc",hetero:"het",missing:"miss",other:"other"};
+  const label={derived:"derived",ancestral:"ancestral",hetero:"杂合",other:"其他",missing:"缺失"};
+  return `<span class="pill ${map[st]}">${label[st]}</span>`;
+}
+
+function renderChain(res){
+  const chain=res.chain||[];
+  if(!chain.length) return "";
+  const nodeHtml=hg=>{
+    const d=res.detail[hg], isBest=hg===res.best;
+    const cnt=`${pill("derived")} ${d.derived.length}　${pill("ancestral")} ${d.ancestral.length}　${pill("hetero")} ${d.hetero.length}　${pill("missing")} ${d.missing.length}`;
+    return `<div class="chain-node ${isBest?"is-best":""}">
+      <div class="hg">${hg}${isBest?" ◀":""}</div>
+      <div><div class="pills">${cnt}</div>
+      ${d.derived.length?`<div class="rep">代表 derived：${d.derived.slice(0,8).map(s=>s.n).join(", ")}${d.derived.length>8?` 等 ${d.derived.length} 个`:""}</div>`:""}</div>
+    </div>`;
+  };
+  const TAIL=6;
+  if(chain.length<=TAIL+2) return `<div class="chain">${chain.map(nodeHtml).join("")}</div>`;
+  const rest=chain.slice(0,chain.length-TAIL);
+  return `<div class="chain">
+    <details class="chain-more"><summary>展开上方 ${rest.length} 级祖先（${rest[0]} → ${rest[rest.length-1]}）</summary>
+      ${rest.map(nodeHtml).join("")}
+    </details>
+    ${chain.slice(-TAIL).map(nodeHtml).join("")}
+  </div>`;
+}
+
+function renderResultCard(kind, sum, totalSnps, treeName){
+  const isY = kind==="ysnp";
+  const label = isY ? "Y-SNP 结果" : "ISOGG 结果";
+  const cls = isY ? "ysnp" : "isogg";
+  if(!sum){
+    return `<div class="result-card ${cls}">
+      <div class="rc-kicker"><span class="rc-label">${label}</span><span class="conf low">未载入</span></div>
+      <div class="rc-call muted">未载入</div>
+      <div class="rc-meta">${treeName}尚未载入；载入对应大树后在此并列给出分型</div>
+    </div>`;
+  }
+  const {best,der,anc,other,conf,covered,coverPct,pathCoverage,extraCount,confNote,noEvidence,deepened,branchConflict}=sum;
+  const call=(noEvidence||best===ROOT)?"未检出":best;
+  return `<div class="result-card ${cls}">
+    <div class="rc-kicker"><span class="rc-label">${label}</span><span class="conf ${conf.k}">${conf.t}</span></div>
+    <div class="rc-call${call==="未检出"?" muted":""}">${call}</div>
+    <div class="rc-meta">${treeName}${deepened?" · 深下探":""}</div>
+    <div class="rc-metrics">
+      <div class="rc-metric"><div class="k">参考覆盖</div><div class="v">${coverPct.toFixed(1)}%</div></div>
+      <div class="rc-metric"><div class="k">路径覆盖</div><div class="v">${(100*pathCoverage).toFixed(1)}%</div></div>
+      <div class="rc-metric"><div class="k">匹配 / 不匹配 / 冲突</div><div class="v">${der} / ${anc} / ${other}</div></div>
+    </div>
+    ${confNote?`<div class="rc-note">${confNote}${extraCount?` · 额外突变 ${extraCount} 个（只展示，不计分）`:""}</div>`:""}
+    ${branchConflict&&branchConflict.length?`<div class="warn">互斥支系得分相同：${branchConflict.join(" / ")}，建议复核。</div>`:""}
+  </div>`;
+}
+
+function buildSnpRows(sum, posCall, rsCall, baseAsm){
+  const rows=[];
+  if(!sum || !sum.res || sum.noEvidence) return rows;
+  const res=sum.res;
+  (res.active||Object.keys(res.detail)).forEach(hg=>{
+    const d=res.detail[hg]; if(!d) return;
+    ["derived","ancestral","hetero","other"].forEach(st=>{
+      (d[st]||[]).forEach(s=>{
+        const S=posCall && posCall[s.p] ? posCall[s.p] : (rsCall && s.rs ? rsCall[s.rs.toLowerCase()] : null);
+        rows.push({hg,s,st,call:S?[...S].join(""):"—"});
+      });
+    });
+  });
+  rows.sort((a,b)=> a.hg.localeCompare(b.hg)||a.st.localeCompare(b.st));
+  return rows;
+}
+
+function renderSnpTable(rows, baseAsm, cap){
+  cap=cap||500;
+  if(!rows.length) return `<div class="note">没有可展示的命中位点（可能未检出或覆盖不足）。</div>`;
+  const shown=rows.slice(0,cap);
+  let html=`<div class="table-scroll"><table>
+    <thead><tr><th>分支</th><th>SNP</th><th>rsid</th><th>位置(${ASM_LABEL[baseAsm]||baseAsm})</th><th>突变</th><th>样本等位</th><th>状态</th></tr></thead><tbody>`;
+  shown.forEach(({hg,s,st,call})=>{
+    const otherAsm=baseAsm==="hg38"?"hg19":baseAsm==="hg19"?"hg38":null;
+    const alt=otherAsm?liftPos(s.p,baseAsm,otherAsm):null;
+    const altTxt=alt!=null?`<div class="note">${ASM_LABEL[otherAsm]}: ${alt}</div>`:"";
+    html+=`<tr><td>${hg}</td><td class="wrap">${s.n}</td><td>${s.rs||"—"}</td><td>${s.p}${altTxt}</td><td>${s.anc}→${s.der}</td><td>${call}</td><td>${pill(st)}</td></tr>`;
+  });
+  html+=`</tbody></table></div>`;
+  if(rows.length>cap) html+=`<div class="note">共 ${rows.length} 个有 call 的参考位点，面板仅展示前 ${cap} 条，完整明细请导出 TSV / JSON。</div>`;
+  return html;
+}
+
+function detailBody(sum, baseAsm, posCall, rsCall, totalSnps, emptyText){
+  if(!sum) return `<div class="note">${emptyText||"未载入对应的参考树，暂无分析细节。"}</div>`;
+  const rows=buildSnpRows(sum,posCall,rsCall,baseAsm);
+  let html=`<div class="detail-summary">
+    <div class="rc-metric"><div class="k">参考覆盖</div><div class="v">${sum.covered} / ${totalSnps}（${sum.coverPct.toFixed(1)}%）</div></div>
+    <div class="rc-metric"><div class="k">路径覆盖</div><div class="v">${(100*sum.pathCoverage).toFixed(1)}%</div></div>
+    <div class="rc-metric"><div class="k">匹配 / 不匹配 / 冲突</div><div class="v">${sum.der} / ${sum.anc} / ${sum.other}</div></div>
+  </div>`;
+  html+=`<div class="detail-section-h">系统发育链</div>`;
+  html+=renderChain(sum.res) || `<div class="note">没有形成可展示的父系路径。</div>`;
+  html+=`<div class="detail-section-h">命中 SNP 明细</div>`;
+  html+=renderSnpTable(rows,baseAsm);
+  return html;
+}
+
+function renderDetailPanel(id,title,sub,body){
+  return `<section class="detail-panel">
+    <button class="detail-toggle" type="button" aria-expanded="false" aria-controls="${id}">
+      <span class="detail-head-text"><span class="detail-title">${title}</span><span class="detail-sub">${sub}</span></span>
+      <span class="detail-chevron" aria-hidden="true">⌄</span>
+    </button>
+    <div class="detail-body" id="${id}" aria-hidden="true"><div class="detail-inner">${body}</div></div>
+  </section>`;
+}
+
+function bindDetailPanels(){
+  document.querySelectorAll(".detail-toggle").forEach(btn=>{
+    btn.onclick=()=>{
+      const open=btn.getAttribute("aria-expanded")==="true";
+      const body=document.getElementById(btn.getAttribute("aria-controls"));
+      btn.setAttribute("aria-expanded", String(!open));
+      if(body){ body.classList.toggle("open", !open); body.setAttribute("aria-hidden", String(open)); }
+    };
+  });
+}
+
+function render(){
+  if(!lastResult) return;
+  const r=lastResult, stat=r.stat;
+  const asmTxt=ASM_LABEL[curAsm]||curAsm;
+  let html=`<section class="result-board" aria-label="分析结果">
+    <div class="board-head">
+      <div><h2>分析结果</h2><div class="board-sub">Y 位点 ${stat.ySites} · 有效 call ${stat.yCalled} · 坐标 ${asmTxt}</div></div>
+      <button id="expPng" title="导出当前结果的双栏卡片 PNG">PNG 结果卡</button>
+    </div>
+    <div class="result-grid">
+      ${renderResultCard("isogg", r.small, cur.snps.length, "ISOGG 小树 · 策展版")}
+      ${renderResultCard("ysnp", r.big, BIG.snps.length, "FTDNA Y-DNA Haplotree")}
+    </div>
+  </section>`;
+
+  const smallRows=buildSnpRows(r.small,r.posCall,r.rsCall,curAsm);
+  const bigRows=buildSnpRows(r.big,r.bigPos,{}, "hg38");
+  html+=renderDetailPanel("detail-isogg","ISOGG 分析细节",
+    `ISOGG 小树 · ${cur.snps.length} 位点 · 命中 ${smallRows.length} 条`,
+    detailBody(r.small,curAsm,r.posCall,r.rsCall,cur.snps.length));
+  html+=renderDetailPanel("detail-ysnp","Y-SNP 分析细节",
+    `FTDNA 大树 · ${BIG.snps.length} 位点 · 命中 ${bigRows.length} 条`,
+    detailBody(r.big,"hg38",r.bigPos,{},BIG.snps.length,"未载入 FTDNA 大树，暂无 Y-SNP 细节。"));
+
+  // 导出：保持 TSV/JSON 为当前坐标下的 ISOGG 明细
+  html+=`<div class="card toolbar">
+    <strong>导出</strong><span class="spacer"></span>
+    <button id="expTxt">TXT 摘要</button>
+    <button id="expTsv">TSV 明细</button>
+    <button id="expJson">JSON</button>
+  </div>`;
+  $("result").innerHTML=html;
+  bindDetailPanels();
+  bindExport(smallRows);
+}
+
+/* ================= 导出 ================= */
+function download(name,content,mime){
+  const blob=new Blob([content],{type:mime||"text/plain;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),500);
+}
+function bindExport(rows){
+  const fmtChain=res=>res.chain.map(hg=>{const d=res.detail[hg];return `  ${hg}  der=${d.derived.length} anc=${d.ancestral.length} hetero=${d.hetero.length} miss=${d.missing.length}`;}).join("\n");
+  $("expTxt").onclick=()=>{
+    const r=lastResult; let t=`Y 染色体单倍群分型结果\n======================\n工具版本: v${TOOL_VERSION}（构建 ${BUILD_DATE} ${BUILD_TIME}）\n`;
+    const line=(tag,s,total)=>{ if(!s) return `${tag}: 未载入\n`; return `${tag}: ${s.best==="Root"?"未能分型":s.best}  ${s.conf.t}  覆盖 ${s.covered}/${total} (${s.coverPct.toFixed(1)}%)  der/anc ${s.der}/${s.anc}\n`; };
+    t+=line("ISOGG 小树",r.small,cur.snps.length);
+    t+=line("FTDNA 大树",r.big,BIG.snps.length);
+    t+=`\nY 位点: ${r.stat.ySites}  有效call: ${r.stat.yCalled}\n`;
+    if(r.small){ t+=`\nISOGG 系统发育链:\n`+fmtChain(r.small.res)+"\n"; }
+    if(r.big){ t+=`\nFTDNA 系统发育链:\n`+fmtChain(r.big.res)+"\n"; }
+    t+=`\n命中 SNP 明细:\n`;
+    rows.forEach(({hg,s,st,call})=>{ t+=`${hg}\t${s.n}\t${s.rs||"-"}\t${s.p}\t${s.anc}->${s.der}\t${call}\t${st}\n`; });
+    download("Y单倍群分型摘要.txt",t);
+  };
+  $("expTsv").onclick=()=>{
+    let t=`分支\tSNP\trsid\t位置${ASM_LABEL[curAsm]}\t突变\t样本等位\t状态\n`;
+    rows.forEach(({hg,s,st,call})=>{ t+=`${hg}\t${s.n}\t${s.rs||"-"}\t${s.p}\t${s.anc}->${s.der}\t${call}\t${st}\n`; });
+    download("Y单倍群分型明细.tsv",t,"text/tab-separated-values;charset=utf-8");
+  };
+  $("expJson").onclick=()=>{
+    const r=lastResult;
+    const pack=(s,total)=>{ if(!s) return null;
+      return {haplogroup:s.best,confidence:s.conf.t,referenceCovered:s.covered,referenceTotal:total,
+        coverPct:+s.coverPct.toFixed(2),derived:s.derived,ancestral:s.anc,
+        chain:s.chain.map(hg=>({hg,counts:Object.fromEntries(Object.entries(s.res.detail[hg]).map(([k,v])=>[k,v.length]))}))};
+    };
+    const out={meta:{...(REF.meta||{}),tool:"Y-haplogroup",version:TOOL_VERSION,build:BUILD_DATE},result:{
+      stats:r.stat,
+      isogg:pack(r.small,cur.snps.length),
+      ftdna:pack(r.big,BIG.snps.length),
+      hits:rows.map(({hg,s,st,call})=>({hg,snp:s.n,rsid:s.rs||null,pos:s.p,anc:s.anc,der:s.der,call,state:st}))
+    }};
+    download("Y单倍群分型结果.json",JSON.stringify(out,null,2),"application/json;charset=utf-8");
+  };
+  $("expPng").onclick=()=>renderPng();
+}
+
+function pngRound(ctx,x,y,w,h,r,fill,stroke){
+  ctx.beginPath();
+  if(ctx.roundRect){ ctx.roundRect(x,y,w,h,r); } else {
+    ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y);
+  }
+  if(fill){ ctx.fillStyle=fill; ctx.fill(); }
+  if(stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=1; ctx.stroke(); }
+}
+function pngWrap(ctx,text,x,y,maxW,lineH,maxLines){
+  const chars=String(text).split("");
+  let line="", lines=[];
+  for(const ch of chars){
+    if(ctx.measureText(line+ch).width>maxW && line){ lines.push(line); line=ch; }
+    else line+=ch;
+  }
+  if(line) lines.push(line);
+  if(maxLines && lines.length>maxLines){
+    const kept=lines.slice(0,maxLines);
+    kept[maxLines-1]=kept[maxLines-1].slice(0,-1)+"…";
+    lines=kept;
+  }
+  lines.forEach((ln,i)=>ctx.fillText(ln,x,y+i*lineH));
+  return y+(lines.length-1)*lineH;
+}
+function renderPng(){
+  const r=lastResult; if(!r||!r.small) return;
+  const s=r.small, b=r.big;
+  const W=1200, DPR=2, pad=44, gap=22;
+  const ci=s.res.chain.slice(-7), cb=b?b.res.chain.slice(-7):[];
+  const rows=Math.max(ci.length, cb.length, 1);
+  const panelY=152, panelH=200, chainTitleY=panelY+panelH+42, chainY=chainTitleY+18;
+  const H=chainY+rows*36+86;
+  const canvas=document.createElement("canvas");
+  canvas.width=W*DPR; canvas.height=H*DPR;
+  const ctx=canvas.getContext("2d"); ctx.scale(DPR,DPR);
+  ctx.fillStyle="#f3f5f8"; ctx.fillRect(0,0,W,H);
+
+  // 页头
+  ctx.fillStyle="#12161c"; ctx.font="bold 27px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillText("Y 染色体单倍群分型结果",pad,58);
+  ctx.fillStyle="#6b7280"; ctx.font="14px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillText(`样本 Y 位点 ${r.stat.ySites} · 有效 call ${r.stat.yCalled} · 坐标 ${ASM_LABEL[curAsm]}`,pad,84);
+  const vtxt="v"+TOOL_VERSION;
+  ctx.font="bold 13px sans-serif"; const vw=ctx.measureText(vtxt).width+22;
+  pngRound(ctx,W-pad-vw,38,vw,28,14,"#e8f0fe","#c7d8fb");
+  ctx.fillStyle="#0a58ca"; ctx.fillText(vtxt,W-pad-vw+11,56);
+
+  const colW=(W-2*pad-gap)/2;
+  function panel(x,title,sub,name,conf,covered,total,der,anc,other,accent){
+    pngRound(ctx,x,panelY,colW,200,16,"#ffffff","#dfe5ec");
+    ctx.fillStyle=accent; ctx.font="bold 13px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.fillText(title,x+20,panelY+30);
+    ctx.fillStyle="#6b7280"; ctx.font="12px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.fillText(sub,x+20,panelY+50);
+    const c=conf.k==="high"?["#e7f6ec","#0f7b3d"]:conf.k==="mid"?["#fff3e2","#a4551b"]:["#f0f1f3","#5b6472"];
+    ctx.font="bold 12px sans-serif"; const cw=ctx.measureText(conf.t).width+18;
+    pngRound(ctx,x+colW-cw-20,panelY+22,cw,26,13,c[0],"#e3e7ee");
+    ctx.fillStyle=c[1]; ctx.fillText(conf.t,x+colW-cw-11,panelY+39);
+    // 名称：只显示支系名，不带 SNP 后缀
+    const maxW=colW-40, baseY=panelY+104;
+    let fs=28;
+    for(;fs>19;fs--){
+      ctx.font=`bold ${fs}px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif`;
+      if(ctx.measureText(name).width<=maxW){ ctx.fillStyle=accent; ctx.fillText(name,x+20,baseY); break; }
+    }
+    ctx.fillStyle="#5b6472"; ctx.font="14px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.fillText(`参考覆盖 ${covered}/${total}（${(100*covered/total).toFixed(1)}%）`,x+20,panelY+152);
+    ctx.fillText(`路径匹配 / 不匹配 / 冲突：${der} / ${anc} / ${other||0}`,x+20,panelY+176);
+  }
+  panel(pad,"ISOGG 结果","ISOGG 小树 · 策展版", s.noEvidence?"未检出":s.best,
+        s.conf, s.covered, cur.snps.length, s.derived, s.anc, s.other, "#0a58ca");
+  if(b){
+    panel(pad+colW+gap,"Y-SNP 结果","FTDNA Y-DNA Haplotree", b.noEvidence?"未检出":b.best, b.conf, b.covered, BIG.snps.length, b.derived, b.anc, b.other, "#0b7285");
+  } else {
+    pngRound(ctx,pad+colW+gap,panelY,colW,panelH,16,"#ffffff","#dfe5ec");
+    ctx.fillStyle="#0b7285"; ctx.font="bold 13px sans-serif"; ctx.fillText("Y-SNP 结果",pad+colW+gap+20,panelY+30);
+    ctx.fillStyle="#6b7280"; ctx.font="14px sans-serif"; ctx.fillText("未载入 FTDNA 大树（仅 ISOGG 小树结果）",pad+colW+gap+20,panelY+70);
+  }
+
+  // 祖先链（末 7 级）
+  ctx.fillStyle="#12161c"; ctx.font="bold 16px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillText("系统发育链（末 7 级）",pad,chainTitleY);
+  const heads=[["ISOGG 结果",ci,pad],["Y-SNP 结果",cb,pad+colW+gap]];
+  heads.forEach(([tag,chain,x])=>{
+    if(!chain||!chain.length) return;
+    ctx.fillStyle="#6b7280"; ctx.font="12px sans-serif"; ctx.fillText(tag,x,chainY+4);
+    chain.forEach((hg,i)=>{
+      const d=(tag.indexOf("ISOGG")===0?s:b).res.detail[hg];
+      const yy=chainY+18+i*36;
+      pngRound(ctx,x,yy,colW,30,8,i%2?"#fbfcfd":"#ffffff","#e6ebf1");
+      ctx.fillStyle="#1f2933"; ctx.font="bold 13px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+      ctx.fillText(hg.length>26?hg.slice(0,25)+"…":hg,x+10,yy+20);
+      ctx.fillStyle="#6b7280"; ctx.font="12px sans-serif";
+      ctx.fillText(`der ${d.derived.length} · anc ${d.ancestral.length} · miss ${d.missing.length}`,x+colW-180,yy+20);
+    });
+  });
+
+  ctx.fillStyle="#98a2ad"; ctx.font="12px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillText(`参考：ISOGG 策展版快照 + FTDNA Y-DNA Haplotree 2026 · 本地分型 · 外部坐标资源 · v${TOOL_VERSION}（${BUILD_DATE} ${BUILD_TIME}）`,pad,H-44);
+  ctx.fillText("仅供祖源研究参考，不构成医学或临床结论",pad,H-22);
+  const name="Y单倍群分型结果卡_"+(s.noEvidence?"未检出":s.best)+(b?(b.noEvidence?"_未检出":"_"+b.best):"")+".png";
+  const a=document.createElement("a"); a.href=canvas.toDataURL("image/png"); a.download=name; a.click();
+}
+
+/* ================= 版本切换 / 资源包载入 ================= */
+function refreshAsmSelect(){
+  const sel=$("asmSelect"); sel.innerHTML="";
+  availableAsm().forEach(a=>{
+    const o=document.createElement("option");
+    o.value=a; o.textContent=ASM_LABEL[a]||a; if(a===curAsm) o.selected=true;
+    sel.appendChild(o);
+  });
+}
+function switchAsm(a){
+  if(!REF || !REF.assemblies || !REF.assemblies[a]) return;
+  curAsm=a;
+  if((REF.assemblies[a].snps||[]).length) buildIndex(a);
+  else cur={byHg:{},byRs:{},snps:[]};
+  refreshAsmSelect();
+  // 切换坐标只更新参考索引，不自动运行；仍需用户点「开始分型」
+}
+async function loadPack(obj){
+  if(!obj) throw new Error("资源包为空");
+  if(Array.isArray(obj.nodes)){
+    // 完整大树（FTDNA）：作为第二参考独立载入，不替换 ISOGG 小树
+    await buildBigFromObj(obj);
+    return;
+  }
+  if(!REF) REF={assemblies:{},children:{},root:"Root"};
+  if(obj.assemblies){
+    REF.assemblies=obj.assemblies;
+    children=obj.children||children;
+    ROOT=obj.root||"Root"; REF.root=ROOT;
+  } else if(Array.isArray(obj.snps)){
+    REF.assemblies={hg19:{label:ASM_LABEL.hg19, snps:obj.snps}};
+    children=obj.children||children;
+    ROOT=obj.root||"Root"; REF.root=ROOT;
+  } else {
+    throw new Error("缺少 assemblies / snps / nodes 字段");
+  }
+  if(obj.children) children=obj.children;
+  if(obj.meta) REF.meta=obj.meta;
+  ASM_ORDER.forEach(a=>{ if(!REF.assemblies[a]) REF.assemblies[a]={label:ASM_LABEL[a],snps:[]}; });
+  const avail=availableAsm();
+  if(!avail.length) throw new Error("资源包内没有可用 SNP 位点");
+  curAsm=avail.includes(curAsm)?curAsm:avail[0];
+  buildIndex(curAsm); refreshAsmSelect();
+}
+// refreshAsmSelect() 由 boot() 负责
+$("verBadge").textContent="v"+TOOL_VERSION+" · "+BUILD_DATE;
+$("verBadge").title="构建 "+BUILD_DATE+" "+BUILD_TIME;
+
+/* ================= 事件绑定 ================= */
+let pendingBam=null;
+function readFile(file){
+  const ext=(file.name.split(".").pop()||"").toLowerCase();
+  if(ext==="bam"){
+    pendingBam=file; lastInput=""; statusReset();
+    $("result").innerHTML=`<div class="card">已载入 BAM：<strong>${file.name}</strong>（${(file.size/1048576).toFixed(1)} MB）。点「开始分型」后才开始解析和分型。</div>`;
+    return;
+  }
+  if(ext==="bai"){
+    $("result").innerHTML=`<div class="card warn">.bai 是 BAM 索引文件，请选择对应的 .bam 文件。</div>`;
+    return;
+  }
+  pendingBam=null;
+  statusSet("读取文件…",8,`${file.name} · ${(file.size/1048576).toFixed(1)} MB`);
+  const reader=new FileReader();
+  reader.onerror=()=>{ statusFail("文件读取失败", file.name); };
+  reader.onload=e=>{
+    const txt=String(e.target.result||"");
+    lastInput=txt;
+    // 大文件不回填文本框：把 12MB 文本塞进 textarea 会阻塞主线程十几秒
+    if(txt.length<=200000){ $("paste").value=txt; }
+    else{ $("paste").value=""; $("paste").placeholder=`已载入 ${file.name}（${(file.size/1048576).toFixed(1)} MB），内容较大，未回填文本框；点「开始分型」开始运行`; }
+    statusReset();
+    $("result").innerHTML=`<div class="card">已载入样本：<strong>${file.name}</strong>（${(file.size/1048576).toFixed(1)} MB）。点「开始分型」后才开始运行。</div>`;
+  };
+  reader.readAsText(file);
+}
+$("fileInput").onchange=e=>{ if(e.target.files[0]) readFile(e.target.files[0]); };
+$("asmSelect").onchange=e=>switchAsm(e.target.value);
+const drop=$("drop");
+drop.onclick=()=>$("fileInput").click();
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) readFile(f); });
+$("btnRun").onclick=()=>{
+  if(RUNNING) return;
+  if(pendingBam){ runBam(pendingBam); return; }
+  const typed=$("paste").value;
+  const text=typed.trim()?typed:lastInput;
+  if(text && text.trim()) run(text);
+};
+$("btnClear").onclick=()=>{
+  pendingBam=null; lastInput=""; lastResult=null;
+  $("paste").value=""; $("paste").placeholder="或粘贴基因型内容，例如：\nrs2032652\tY\t21917313\tTT\nrs9786139\tY\t6753519\tGG";
+  $("result").innerHTML=""; $("fileInput").value=""; statusReset();
+};
+</script>
+</body>
+</html>

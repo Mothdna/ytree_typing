@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tool-version" content="1.7.17">
-<meta name="tool-build" content="2026-12-13">
-<title>Y染色体分型工具 v1.7.17</title>
+<meta name="tool-version" content="1.7.24">
+<meta name="tool-build" content="2026-12-14">
+<title>Y染色体分型工具 v1.7.24</title>
 <style>
 :root{
   --bg:#f4f6f8; --card:#ffffff; --fg:#1f2933; --muted:#6b7780; --line:#dde4e9;
@@ -23,9 +23,9 @@ body{
 }
 .wrap{max-width:1080px;margin:0 auto;padding:18px 16px 60px}
 header.top{margin-bottom:14px}
-header.top h1{font-size:20px;margin:0 0 4px}
+header.top h1{font-size:20px;margin:0;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
 header.top .sub{color:var(--muted);font-size:12.5px}
-.badge-ver{display:inline-block;background:#eaf4ff;color:#12507e;border:1px solid #bcd9f2;border-radius:6px;padding:2px 9px;font-size:12.5px;margin-left:8px;font-weight:700;letter-spacing:.2px}
+.badge-ver{display:inline-block;flex:0 0 auto;background:#eaf4ff;color:#12507e;border:1px solid #bcd9f2;border-radius:6px;padding:2px 9px;font-size:12.5px;margin-left:auto;font-weight:700;letter-spacing:.2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
 /* 运行状态：吸顶、显眼、带进度与计时 */
 .status{position:sticky;top:8px;z-index:30;background:#0f3f5f;color:#eaf6ff;border-radius:12px;padding:12px 16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(15,63,95,.22);transition:opacity .2s var(--ease-emph)}
@@ -264,6 +264,32 @@ button:hover{box-shadow:0 2px 8px rgba(15,60,90,.12)}
 button:active{transform:scale(.97)}
 .card{transition:box-shadow .22s var(--ease-emph), border-color .22s var(--ease-emph)}
 .card:hover{box-shadow:0 3px 14px rgba(15,60,90,.08)}
+
+/* ===== 桌面双栏：左输入 / 右外部树+结果，细节两列，导出与介绍整行 ===== */
+.wrap{max-width:1200px}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.desk-input{display:flex;flex-direction:column;gap:14px;min-width:0}
+.desk-input .input-card{width:100%;height:auto;flex:1 1 auto;min-height:0;margin:0;display:flex;flex-direction:column}
+.desk-input .ext-panel{margin:0;flex:0 0 auto}
+.paste-wrap{flex:1;display:flex;margin-top:10px;min-height:96px}
+.paste-wrap textarea{flex:1;min-height:96px}
+.desk-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.desk-side .ext-panel{margin:0}
+.desk-side .result-board{margin:0;flex:1;display:flex;flex-direction:column;padding:14px}
+.desk-side .result-grid{flex:1;grid-auto-rows:minmax(0,1fr)}
+.desk-side .result-card{display:flex;flex-direction:column}
+.desk .detail-panel{margin:0}
+.desk #exportBar,.desk #introCard{grid-column:1/-1;margin:0}
+@media (max-width:1099px){
+  .desk{grid-template-columns:minmax(0,1fr);gap:12px}
+  .desk-input .input-card{height:auto;flex:0 0 auto}
+  .desk-input .ext-panel{margin-top:0}
+  .paste-wrap{flex:none}
+  .desk-side .result-board{flex:none}
+  .desk-side .result-grid{grid-auto-rows:auto}
+  .desk #exportBar,.desk #introCard{grid-column:auto}
+}
+
 @media (max-width:600px){
   .chain-node{grid-template-columns:1fr;gap:4px}
   .hero .call{font-size:24px}
@@ -339,39 +365,17 @@ button:not(.detail-toggle):not(.ext-toggle):active{transform:scale(1.03)}
     <h1>Y染色体分型工具<span class="badge-ver" id="verBadge"></span></h1>
   </header>
 
-  <div class="card">
-    <div class="row" style="margin-bottom:10px;gap:10px;flex-wrap:wrap;align-items:center">
-      <strong>输入样本</strong>
-      <label class="asm-pick">坐标版本
-        <select id="asmSelect"></select>
-      </label>
-      <label class="asm-pick">不匹配容忍
-        <select id="tolSelect">
-          <option value="auto" selected>自动 15%</option>
-          <option value="2pct">2% 严格</option>
-          <option value="0">0 个</option>
-          <option value="1">1 个</option>
-          <option value="2">2 个</option>
-        </select>
-      </label>
-    </div>
-    <div class="drop" id="drop">
-      <div class="big">点击选择或拖拽基因型文件 / BAM 到此处</div>
-      <div>TXT 矩阵（rsid / chromosome / position / genotype）、VCF、chrY BAM（前端直接 pileup）；外部 Y 树请用下方「外部 Y 树」窗口载入；也可直接粘贴文本到下方</div>
-      <input type="file" id="fileInput" accept=".txt,.vcf,.csv,.tsv,.gz,.bam,.bai">
-    </div>
-    <div style="margin-top:10px">
-      <textarea id="paste" placeholder="或粘贴基因型内容，例如：&#10;rs2032652	Y	21917313	TT&#10;rs9786139	Y	6753519	GG"></textarea>
-    </div>
-    <div class="toolbar">
-      <button class="primary" id="btnRun">开始分型</button>
-      <span class="spacer"></span>
-      <button id="btnClear">清空</button>
-    </div>
-    <div class="note" style="margin-top:8px">男性样本 Y 染色体为单倍体；芯片杂合位点单列，不计入纯合打分。</div>
+  <div id="status" class="status hidden">
+    <div class="status-head"><span class="spin"></span><span id="statusText">就绪</span><span class="status-time" id="statusTime"></span></div>
+    <div class="status-bar"><i id="statusFill"></i></div>
+    <div class="status-sub" id="statusSub"></div>
   </div>
 
-  <div class="ext-panel" id="extTreePanel">
+  <div id="result"></div>
+
+  <div class="desk">
+    <div class="desk-input">
+    <div class="ext-panel" id="extTreePanel">
     <button class="ext-toggle" id="extTreeToggle" type="button" aria-expanded="false" aria-controls="extTreeBody">
       <span class="detail-head-text">
         <span class="detail-title">外部 Y 树（可选）</span>
@@ -396,15 +400,97 @@ button:not(.detail-toggle):not(.ext-toggle):active{transform:scale(1.03)}
     </div>
   </div>
 
-  <div id="status" class="status hidden">
-    <div class="status-head"><span class="spin"></span><span id="statusText">就绪</span><span class="status-time" id="statusTime"></span></div>
-    <div class="status-bar"><i id="statusFill"></i></div>
-    <div class="status-sub" id="statusSub"></div>
+
+
+  <div class="card input-card">
+    <div class="row" style="margin-bottom:10px;gap:10px;flex-wrap:wrap;align-items:center">
+      <strong>输入样本</strong>
+      <label class="asm-pick">坐标版本
+        <select id="asmSelect"></select>
+      </label>
+      <label class="asm-pick">不匹配容忍
+        <select id="tolSelect">
+          <option value="auto" selected>自动 15%</option>
+          <option value="2pct">2% 严格</option>
+          <option value="0">0 个</option>
+          <option value="1">1 个</option>
+          <option value="2">2 个</option>
+        </select>
+      </label>
+    </div>
+    <div class="drop" id="drop">
+      <div class="big">点击选择或拖拽基因型文件 / BAM 到此处</div>
+      <div>TXT 矩阵（rsid / chromosome / position / genotype）、VCF、chrY BAM（前端直接 pileup）；外部 Y 树请用下方「外部 Y 树」窗口载入；也可直接粘贴文本到下方</div>
+      <input type="file" id="fileInput" accept=".txt,.vcf,.csv,.tsv,.gz,.bam,.bai">
+    </div>
+    <div class="paste-wrap">
+      <textarea id="paste" placeholder="或粘贴基因型内容，例如：&#10;rs2032652	Y	21917313	TT&#10;rs9786139	Y	6753519	GG"></textarea>
+    </div>
+    <div class="toolbar">
+      <button class="primary" id="btnRun">开始分型</button>
+      <span class="spacer"></span>
+      <button id="btnClear">清空</button>
+    </div>
+    <div class="note" style="margin-top:8px">男性样本 Y 染色体为单倍体；芯片杂合位点单列，不计入纯合打分。</div>
   </div>
 
-  <div id="result"></div>
+    </div>
 
-  <div class="card">
+    <div class="desk-side">
+      <section class="result-board" id="resultBoard" aria-label="分析结果">
+        <div class="board-head">
+          <div><h2>分析结果</h2><div class="board-sub" id="boardSub">等待载入样本 · 尚未开始分析</div></div>
+          <button id="expPng" title="导出当前结果的双栏卡片 PNG" disabled>PNG 结果卡</button>
+        </div>
+        <div class="result-grid">
+          <div class="result-card isogg" id="cardIsogg">
+            <div class="rc-kicker"><span class="rc-label">ISOGG 结果</span><span class="conf none">待分析</span></div>
+            <div class="rc-call muted">尚未分析</div>
+            <div class="rc-meta">等待样本载入后自动填充</div>
+            <div class="rc-metrics">
+              <div class="rc-metric"><div class="k">参考覆盖</div><div class="v">—</div></div>
+              <div class="rc-metric"><div class="k">路径覆盖</div><div class="v">—</div></div>
+              <div class="rc-metric"><div class="k">匹配 / 不匹配 / 冲突</div><div class="v">— / — / —</div></div>
+            </div>
+          </div>
+          <div class="result-card ysnp" id="cardYsnp">
+            <div class="rc-kicker"><span class="rc-label">Y-SNP 结果</span><span class="conf none">待分析</span></div>
+            <div class="rc-call muted">尚未分析</div>
+            <div class="rc-meta">等待样本载入后自动填充</div>
+            <div class="rc-metrics">
+              <div class="rc-metric"><div class="k">参考覆盖</div><div class="v">—</div></div>
+              <div class="rc-metric"><div class="k">路径覆盖</div><div class="v">—</div></div>
+              <div class="rc-metric"><div class="k">匹配 / 不匹配 / 冲突</div><div class="v">— / — / —</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="detail-panel" id="panelIsogg">
+      <button class="detail-toggle" type="button" aria-expanded="false" aria-controls="detail-isogg">
+        <span class="detail-head-text"><span class="detail-title">ISOGG 分析细节</span><span class="detail-sub" id="subIsogg">等待分析 · 载入样本后自动填充</span></span>
+        <span class="detail-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="detail-body" id="detail-isogg" aria-hidden="true"><div class="detail-inner" id="innerIsogg"><div class="note">尚未开始分析。载入基因型或 chrY BAM 并点「开始分型」后，这里会自动填充 Y 树、逐层链路与命中位点。</div></div></div>
+    </section>
+
+    <section class="detail-panel" id="panelYsnp">
+      <button class="detail-toggle" type="button" aria-expanded="false" aria-controls="detail-ysnp">
+        <span class="detail-head-text"><span class="detail-title">Y-SNP 分析细节</span><span class="detail-sub" id="subYsnp">等待分析 · 载入样本后自动填充</span></span>
+        <span class="detail-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="detail-body" id="detail-ysnp" aria-hidden="true"><div class="detail-inner" id="innerYsnp"><div class="note">尚未开始分析。Y-SNP 大树载入后，这里会自动填充 Y 树、逐层链路与命中位点。</div></div></div>
+    </section>
+
+    <div class="card toolbar" id="exportBar" aria-label="导出">
+      <strong>导出</strong><span class="spacer"></span>
+      <button id="expTxt" disabled>TXT 摘要</button>
+      <button id="expTsv" disabled>TSV 明细</button>
+      <button id="expJson" disabled>JSON</button>
+    </div>
+
+    <div class="card" id="introCard">
     <strong>口径与限制</strong>
     <ul class="note" style="margin:6px 0 0 18px;padding:0">
       <li>参考树：ISOGG 策展版 SNP 表（pathPhynder 2021-11-08 快照，8.9 万双等位位点），主干层级沿用标准骨干；rsid 留空，以位置匹配为主。三套坐标 SNP 表与树从 Gitee 仓库 <code>mothdna/paternal-tree-typing</code> 按需载入，不写入 HTML。</li>
@@ -415,8 +501,10 @@ button:not(.detail-toggle):not(.ext-toggle):active{transform:scale(1.03)}
       <li>低覆盖样本（参考 SNP 覆盖不足）结果仅供参考，建议结合更多 Y-SNP 测序或芯片位点复核。本工具不替代专业谱系检测。</li>
       <li>BAM 测序样本：面板可直接拖入 chrY BAM，在前端按位点 pileup 取等位（无需索引，顺序流式读取）；门槛默认深度≥3、次等位≥20% 判异质、MAPQ≥20、碱基质量≥20，杂合位点单列不计纯合打分。配套命令行脚本 <code>y_hg_bam.py</code>（pysam）口径一致，可备用导出位点表。</li>
       <li>坐标转换资源不内嵌：首次点「开始分型」时从 Gitee 载入 hg19 / hg38 / T2T 三套 SNP 表与参考树，之后缓存在内存复用；Y-SNP 大树默认载入 FTDNA，若在「外部 Y 树」窗口添加了树资源，则跳过 FTDNA 下载。</li>
-      <li><strong>工具版本 v1.7.17 · 构建 2026-12-13 20:57</strong>。本页为单文件 HTML，坐标资源首次从 Gitee 载入；基因型与 BAM 全程只在浏览器本地处理，不上传。旧版算法结果已作废，请以本版本为准。</li>
+      <li><strong>工具版本 v1.7.24 · 构建 2026-12-14 13:18</strong>。本页为单文件 HTML，坐标资源首次从 Gitee 载入；基因型与 BAM 全程只在浏览器本地处理，不上传。旧版算法结果已作废，请以本版本为准。</li>
     </ul>
+  </div>
+
   </div>
 </div>
 
@@ -428,9 +516,9 @@ window.__BIG_GZ__ = null;
 
 /* ================= 参考集（多坐标版本可插拔） ================= */
 let REF = null;
-const TOOL_VERSION = "1.7.17";
-const BUILD_DATE = "2026-12-13";
-const BUILD_TIME = "20:57";
+const TOOL_VERSION = "1.7.24";
+const BUILD_DATE = "2026-12-14";
+const BUILD_TIME = "13:18";
 const $=id=>document.getElementById(id);
 
 /* ================= 运行状态（吸顶显示，全程可见） ================= */
@@ -703,6 +791,7 @@ async function buildBigFromObj(obj, origin){
     dedup:skipped, dedupPolicy:isMofang?"name+position跨节点去重":""};
   BIG.segs=obj.segs||[];
   BIG.loaded=true;
+  if(box && box.innerHTML && box.innerHTML.indexOf("大树索引")>=0) box.innerHTML="";
   BIG.external=origin==="external";
   syncExtTreeUI();
 }
@@ -1122,7 +1211,6 @@ async function boot(){
   };
   curAsm="hg19"; cur={byHg:{},byRs:{},snps:[]}; children={}; ROOT="Root";
   refreshAsmSelect();
-  box.innerHTML=`<div class="card">坐标资源未内嵌。首次点「开始分型」时从 Gitee 仓库 <code>${extResRepo()}</code> 载入 hg19 / hg38 / T2T 三套 SNP 表与参考树；默认载入 FTDNA 大树，若已添加「外部 Y 树」则跳过 FTDNA 下载。之后缓存在内存复用。基因型与 BAM 不上传。</div>`;
   syncExtTreeUI();
   statusReset();
 }
@@ -1131,13 +1219,153 @@ window.warn = warn;
 boot();
 
 /* ================= 基因型解析 ================= */
+const Y_CHROM_RE=/^(chr)?y$|^24$|^chr24$|^(cp086569\.2|nc_000024\.10)$/i;
+const X_CHROM_RE=/^(chr)?x$|^23$|^chr23$/i;
+function isYChrom(v){ return Y_CHROM_RE.test(String(v==null?"":v).trim()); }
+function isXChrom(v){ return X_CHROM_RE.test(String(v==null?"":v).trim()); }
 function parseCall(g){
   if(g==null) return new Set();
-  g=String(g).trim().toUpperCase().replace(/\s/g,"");
+  g=String(g).trim().toUpperCase().replace(/\s+/g,"");
   if(["--","00","0",".","NA","N","-",""].includes(g)) return new Set();
   const set=new Set();
   for(const c of g) if(VALID.has(c)) set.add(c);
   return set;
+}
+function combineAlleles(a,b){
+  const set=new Set();
+  parseCall(a).forEach(c=>set.add(c));
+  parseCall(b).forEach(c=>set.add(c));
+  return set;
+}
+function toPos(v){
+  const s=String(v==null?"":v).trim().replace(/[, _]/g,"");
+  return /^\d+$/.test(s)?parseInt(s,10):null;
+}
+function splitCsvLine(line){
+  const out=[]; let cur="", q=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(q){
+      if(c==='"'){ if(line[i+1]==='"'){ cur+='"'; i++; } else q=false; }
+      else cur+=c;
+    }else{
+      if(c==='"') q=true;
+      else if(c===","){ out.push(cur); cur=""; }
+      else cur+=c;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+function detectDelimiter(lines){
+  const c={tab:0,comma:0,semi:0};
+  for(let i=0;i<lines.length && i<12;i++){
+    const l=lines[i]; if(!l || /^\s*(#|\/\/)/.test(l)) continue;
+    c.tab+=(l.match(/\t/g)||[]).length;
+    c.comma+=(l.match(/,/g)||[]).length;
+    c.semi+=(l.match(/;/g)||[]).length;
+  }
+  if(c.tab && c.tab>=c.comma && c.tab>=c.semi) return "tab";
+  if(c.comma && c.comma>=c.semi) return "comma";
+  if(c.semi) return "semi";
+  return "space";
+}
+function splitRow(line,delim){
+  let f;
+  if(delim==="comma") f=splitCsvLine(line).map(s=>s.trim());
+  else if(delim==="semi") f=line.split(";").map(s=>s.trim());
+  else if(delim==="tab") f=line.split("\t").map(s=>s.trim());
+  else f=line.trim().split(/\s+/);
+  if(f.length<3){
+    if(line.includes("\t")) f=line.split("\t").map(s=>s.trim());
+    else if(line.includes(",")) f=splitCsvLine(line).map(s=>s.trim());
+    else if(line.includes(";")) f=line.split(";").map(s=>s.trim());
+    else f=line.trim().split(/\s+/);
+  }
+  return f;
+}
+function normName(s){
+  return String(s==null?"":s).replace(/^\uFEFF/,"").replace(/^#+\s*/,"")
+    .toLowerCase().replace(/[\s_\-.:]+/g,"").trim();
+}
+function headerInfo(fields){
+  const map={}; let chrom=false,pos=false,call=false,named=0;
+  fields.forEach((f,i)=>{
+    const n=normName(f);
+    if(map.rsid==null && /^(rsid|snp|snpname|marker|markerid|markername|id)$/.test(n)){ map.rsid=i; named++; }
+    if(map.chrom==null && /^(chromosome|chrom|chr|chromosome_name|chrname)$/.test(n)){ map.chrom=i; chrom=true; named++; }
+    if(map.pos==null && /^(position|pos|bp|basepair|coordinate|start|location|mapinfo)$/.test(n)){ map.pos=i; pos=true; named++; }
+    if(map.geno==null && /^(genotype|geno|alleles|allele|call|result|results|genotype1)$/.test(n)){ map.geno=i; call=true; named++; }
+    if(map.a1==null && /^(allele1|a1|alle1|firstallele|allelea|allele_a)$/.test(n)){ map.a1=i; call=true; named++; }
+    if(map.a2==null && /^(allele2|a2|alle2|secondallele|alleleb|allele_b)$/.test(n)){ map.a2=i; call=true; named++; }
+  });
+  return {map,valid:pos&&call&&(chrom||named>=3),named,hasAllelePair:map.a1!=null||map.a2!=null};
+}
+function looksLikeHeader(fields){
+  return !!(fields && fields.length>=3 && headerInfo(fields).valid);
+}
+function inferMap(fields){
+  const n=fields.length, f=fields.map(x=>String(x==null?"":x).trim());
+  if(n>=5 && /^[ACGT.\-]{1,3}$/i.test(f[3]) && /^[ACGT.\-]{1,3}$/i.test(f[4]) && !isYChrom(f[3]))
+    return {rsid:0,chrom:1,pos:2,a1:3,a2:4};
+  if(n>=4) return {rsid:0,chrom:1,pos:2,geno:3};
+  if(n===3){
+    if(isYChrom(f[0])) return {chrom:0,pos:1,geno:2};
+    if(/^rs/i.test(f[0])) return {rsid:0,pos:1,geno:2};
+    return {chrom:0,pos:1,geno:2};
+  }
+  return null;
+}
+function detectTextFormat(lines,isVcf){
+  if(isVcf) return {kind:"vcf",label:"VCF",delim:"tab",map:null};
+  const head=lines.slice(0,20);
+  const txt=head.slice(0,10).join("\n");
+  const delim=detectDelimiter(lines);
+  let map=null;
+  for(const l of head){
+    if(!l || !l.trim()) continue;
+    const body=/^\s*(#|\/\/)/.test(l)?l.replace(/^\s*#+\s*/,""):l;
+    const f=splitRow(body,delim);
+    if(looksLikeHeader(f)){ map=headerInfo(f).map; break; }
+  }
+  let kind="matrix", label="位点矩阵";
+  if(/23andMe/i.test(txt)){ kind="23andme"; label="23andMe 矩阵"; }
+  else if(/AncestryDNA|Ancestry\.com/i.test(txt)){ kind="ancestry"; label="AncestryDNA CSV"; }
+  else if(map && map.a1!=null && map.a2!=null){ kind="allelepair"; label="等位分列 CSV"; }
+  else if(map){ kind="matrix"; label="带表头位点矩阵"; }
+  else{
+    for(const l of head){
+      if(!l || /^\s*(#|\/\/)/.test(l)) continue;
+      const f=splitRow(l,delim);
+      if(f.length===3){ label="3 列位点矩阵"; break; }
+      if(f.length>=5){ label="5 列等位矩阵"; break; }
+      break;
+    }
+  }
+  return {kind,label,delim,map};
+}
+function asmHintFromLines(lines){
+  const head=lines.slice(0,40);
+  for(const l of head){
+    if(!/^##contig/i.test(l)) continue;
+    const id=(l.match(/ID=([^,<>\s]+)/i)||[])[1]||"";
+    const len=parseInt((l.match(/length=(\d+)/i)||[])[1]||"",10);
+    if(len && (isYChrom(id) || /Y|24|CP086569/i.test(id))){
+      const a=detectAssemblyByLen(len);
+      if(a) return {asm:a,note:`VCF 头部 ${id} ${len} bp`};
+    }
+  }
+  const ref=head.filter(l=>/^##reference/i.test(l)).join(" ");
+  if(ref){
+    if(/T2T|CHM13|CP086569/i.test(ref)) return {asm:"t2t",note:"VCF 头部 reference 声明 T2T-CHM13"};
+    if(/GRCh38|hg38/i.test(ref)) return {asm:"hg38",note:"VCF 头部 reference 声明 GRCh38"};
+    if(/GRCh37|hg19/i.test(ref)) return {asm:"hg19",note:"VCF 头部 reference 声明 GRCh37"};
+  }
+  const comments=head.filter(l=>/^#/.test(l)).join("\n");
+  if(/T2T|CHM13|CP086569/i.test(comments)) return {asm:"t2t",note:"文件头声明 T2T-CHM13"};
+  if(/GRCh38|hg38|build\s*38/i.test(comments)) return {asm:"hg38",note:"文件头声明 GRCh38"};
+  if(/GRCh37|hg19|build\s*37/i.test(comments)) return {asm:"hg19",note:"文件头声明 GRCh37"};
+  return {asm:null,note:""};
 }
 
 /* 解析输入文本 → posCall, rsCall, 统计 */
@@ -1145,47 +1373,90 @@ function parseInput(text){
   const posCall={}, rsCall={};
   let ySites=0, yCalled=0, xHet=0, total=0;
   const lines=text.split(/\r?\n/);
-  const isVcf = lines.some(l=>/^#CHROM\b/.test(l));
-  for(let raw of lines){
-    if(!raw.trim()) continue;
-    if(raw.startsWith("##")) continue;
-    let f;
-    if(isVcf){ f=raw.split("\t"); }
-    else { f=raw.includes("\t")?raw.split("\t"):raw.split(/\s+/); }
-    if(isVcf){
-      if(/^#CHROM/.test(raw)) continue;
+  const isVcf=/^##fileformat=VCF/im.test(text) || lines.some(l=>/^#CHROM\t/.test(l));
+  const fmt=detectTextFormat(lines,isVcf);
+  const hint=asmHintFromLines(lines);
+  if(isVcf){
+    let sampleIdx=9;
+    for(const raw of lines){
+      if(/^##/.test(raw)) continue;
+      if(/^#CHROM/.test(raw)){
+        const hf=raw.split("\t");
+        const fi=hf.findIndex(x=>/^FORMAT$/i.test(x.trim()));
+        sampleIdx=fi>=0?fi+1:9;
+        continue;
+      }
+      if(!raw.trim() || raw.startsWith("#")) continue;
+      const f=raw.split("\t");
       if(f.length<5) continue;
-      const chrom=f[0], pos=f[1], ref=f[3], alt=f[4];
-      if(!/^(chr)?Y$|^24$/.test(chrom)) continue;
-      const gt = f.length>9 ? f[9].split(":")[0] : "";
-      if(!/[0-9]/.test(gt)) continue;
-      const alts=alt.split(",").filter(a=>a&&a!="<*>");
-      const alleles=[];
-      gt.split(/[|\/]/).forEach(idx=>{
-        if(idx===""||idx===".") return;
-        const i=+idx;
-        if(i===0) alleles.push(ref);
-        else if(alts[i-1]) alleles.push(alts[i-1]);
-      });
-      const S=new Set(alleles.filter(a=>a&&a.length===1&&VALID.has(a[0])).map(a=>a[0]));
-      ySites++;
-      if(S.size){ yCalled++; if(/^\d+$/.test(pos)) posCall[+pos]=S; }
-    } else {
-      if(/^#/.test(raw)) continue;
-      if(f.length<4) continue;
-      const rsid=f[0].trim(), chrom=f[1].trim(), pos=f[2].trim(), geno=f[3].trim();
+      const chrom=f[0], pos=toPos(f[1]);
+      if(!isYChrom(chrom)) continue;
+      total++; ySites++;
+      const ref=(f[3]||"").trim().toUpperCase(), alt=(f[4]||"").trim();
+      const gt=f.length>sampleIdx?(f[sampleIdx]||"").split(":")[0].trim():"";
+      const S=new Set();
+      if(gt && !/^[.\/|]+$/.test(gt)){
+        if(/[0-9]/.test(gt)){
+          const alts=alt.split(",").filter(a=>a&&a!=="<*>");
+          gt.split(/[\/|]/).forEach(idx=>{
+            if(idx===""||idx===".") return;
+            const i=+idx;
+            if(i===0) S.add(ref);
+            else if(alts[i-1]) String(alts[i-1]).toUpperCase().split("").forEach(c=>{ if(VALID.has(c)) S.add(c); });
+          });
+        }else{
+          parseCall(gt).forEach(c=>S.add(c));
+        }
+      }
+      if(S.size) yCalled++;
+      if(S.size && pos!=null) posCall[pos]=S;
+      const rsid=(f[2]||"").trim();
+      if(S.size && /^rs/i.test(rsid)) rsCall[rsid.toLowerCase()]=S;
+    }
+  }else{
+    const delim=fmt.delim||detectDelimiter(lines);
+    let map=fmt.map||null, headerChecked=false;
+    for(const raw0 of lines){
+      const raw=raw0.replace(/^\uFEFF/,"");
+      if(!raw.trim()) continue;
+      if(/^\s*(#|\/\/)/.test(raw)){
+        if(!map){
+          const body=raw.replace(/^\s*#+\s*/,"");
+          const hf=splitRow(body,delim);
+          if(looksLikeHeader(hf)) map=headerInfo(hf).map;
+        }
+        continue;
+      }
+      const f=splitRow(raw,delim);
+      if(!headerChecked){
+        const hi=headerInfo(f);
+        if(hi.valid || hi.named>=2){ if(!map) map=hi.map; headerChecked=true; continue; }
+        headerChecked=true;
+      }
+      if(!map) map=inferMap(f);
+      if(!map) continue;
       total++;
-      if(/^(chr)?Y$|^24$/.test(chrom)){
+      const chrom=map.chrom!=null?(f[map.chrom]||"").trim():"Y";
+      const S=(map.a1!=null||map.a2!=null)
+        ?combineAlleles(map.a1!=null?f[map.a1]:"", map.a2!=null?f[map.a2]:"")
+        :parseCall(map.geno!=null?f[map.geno]:"");
+      if(isYChrom(chrom)){
         ySites++;
-        const S=parseCall(geno);
-        if(S.size){ yCalled++; if(/^\d+$/.test(pos)) posCall[+pos]=S; if(rsid.toLowerCase().startsWith("rs")) rsCall[rsid.toLowerCase()]=S; }
-      } else if(/^(chr)?X$/.test(chrom)){
-        const S=parseCall(geno);
-        if(S.size===2) xHet++;
+        const pos=toPos(map.pos!=null?f[map.pos]:"");
+        if(S.size){
+          yCalled++;
+          if(pos!=null) posCall[pos]=S;
+          const rsid=map.rsid!=null?(f[map.rsid]||"").trim():"";
+          if(/^rs/i.test(rsid)) rsCall[rsid.toLowerCase()]=S;
+        }
+      }else if(isXChrom(chrom) && S.size===2){
+        xHet++;
       }
     }
   }
-  return {posCall,rsCall,stat:{ySites,yCalled,xHet,total,isVcf}};
+  return {posCall,rsCall,stat:{ySites,yCalled,xHet,total,isVcf,
+    inputFormat:fmt.label,inputKind:fmt.kind,inputDelim:fmt.delim,inputHeader:!!fmt.map,
+    asmHint:hint.asm,asmHintNote:hint.note}};
 }
 
 function stateOf(snp,posCall,rsCall){
@@ -1365,13 +1636,21 @@ function confLevel(res){
 }
 
 function pickAssembly(posCall){
-  let best=null,bestHit=-1;
+  const n=Object.keys(posCall).length;
+  const stats=[];
   ASM_ORDER.forEach(a=>{
     const bag=REF.assemblies&&REF.assemblies[a]; if(!bag||!(bag.snps||[]).length) return;
-    let hit=0; (bag.snps||[]).forEach(s=>{ if(posCall[s.p!=null?s.p:s[2]]) hit++; });
-    if(hit>bestHit){bestHit=hit;best=a;}
+    let hit=0, total=0;
+    (bag.snps||[]).forEach(s=>{ total++; if(posCall[s.p!=null?s.p:s[2]]) hit++; });
+    stats.push({asm:a,hit,total});
   });
-  return best;
+  stats.sort((x,y)=>y.hit-x.hit);
+  const best=stats[0], second=stats[1];
+  const need=Math.min(3,Math.max(1,n));
+  if(!best || best.hit<need) return {asm:null,hit:best?best.hit:0,reason:"no",stats};
+  if(second && second.hit>0 && best.hit<second.hit*1.5)
+    return {asm:null,hit:best.hit,second:second.hit,reason:"ambiguous",stats};
+  return {asm:best.asm,hit:best.hit,second:second?second.hit:0,total:best.total,reason:"position",stats};
 }
 
 async function run(text){
@@ -1387,13 +1666,27 @@ async function run(text){
       statusFail("未检测到有效 chrY 位点","请确认文件为男性样本，染色体列含 Y / 24 / chrY");
       return;
     }
-    statusSet("载入坐标参考资源…",18, "hg19 / hg38 / T2T · 首次从 Gitee 载入");
+    statusSet("载入坐标参考资源…",18, `${stat.inputFormat} · Y 位点 ${stat.ySites} · hg19/hg38/T2T 首次从 Gitee 载入`);
     const refTask=ensureRefLoaded();
     const bigTask=ensureBigLoaded(true);   // 大树后台并行，不抢占状态栏
     const refOK=await refTask;
     if(!refOK) throw new Error("坐标资源载入失败："+(REF_ERR||"未知错误"));
-    const ba=pickAssembly(posCall);
-    if(ba&&ba!==curAsm) switchAsm(ba);
+    let asmSource="manual", asmEvidence="沿用下拉选择";
+    const availAsm=availableAsm();
+    if(stat.asmHint && availAsm.includes(stat.asmHint)){
+      if(curAsm!==stat.asmHint) switchAsm(stat.asmHint);
+      asmSource="header"; asmEvidence=stat.asmHintNote||"文件头声明";
+    }else{
+      const pa=pickAssembly(posCall);
+      if(pa.asm){
+        if(pa.asm!==curAsm) switchAsm(pa.asm);
+        asmSource="position"; asmEvidence=`参考位点重合 ${pa.hit} 个`;
+      }else if(pa.reason==="ambiguous"){
+        asmEvidence=`位点重合不足以判定（最高 ${pa.hit} / 次高 ${pa.second}）`;
+      }
+    }
+    stat.asmSource=asmSource; stat.asmEvidence=asmEvidence; stat.inputAsm=curAsm;
+    if(curAsm==="t2t") await ensureT2T();
     if(!cur.snps.length) throw new Error("当前坐标版本的参考 SNP 表为空");
 
     statusSet("等待 Y-SNP 大树参考…",42, BIG.loaded?`${bigTreeLabel()} · 已缓存，直接复用`:"首次载入约 10 MB，仅下载一次");
@@ -1817,40 +2110,26 @@ function bindDetailPanels(){
   });
 }
 
-function resultSkeleton(){
-  const ph=(label)=>`<div class="rc-kicker"><span class="rc-label">${label}</span><span class="conf none">待分析</span></div>
+function cardPlaceholder(label){
+  return `<div class="rc-kicker"><span class="rc-label">${label}</span><span class="conf none">待分析</span></div>
       <div class="rc-call muted">尚未分析</div>
       <div class="rc-meta">等待样本载入后自动填充</div>
       <div class="rc-metrics">
         <div class="rc-metric"><div class="k">参考覆盖</div><div class="v">—</div></div>
         <div class="rc-metric"><div class="k">路径覆盖</div><div class="v">—</div></div>
         <div class="rc-metric"><div class="k">匹配 / 不匹配 / 冲突</div><div class="v">— / — / —</div></div>
-      </div>
-      <div class="rc-note">${label} · 尚未运行</div>`;
-  return `<section class="result-board" aria-label="分析结果">
-    <div class="board-head">
-      <div><h2>分析结果</h2><div class="board-sub" id="boardSub">等待载入样本 · 尚未开始分析</div></div>
-      <button id="expPng" title="导出当前结果的双栏卡片 PNG" disabled>PNG 结果卡</button>
-    </div>
-    <div class="result-grid">
-      <div class="result-card isogg" id="cardIsogg">${ph("ISOGG 结果")}</div>
-      <div class="result-card ysnp" id="cardYsnp">${ph("Y-SNP 结果")}</div>
-    </div>
-  </section>
-  ${renderDetailPanel("detail-isogg","ISOGG 分析细节","等待分析 · 载入样本后自动填充","<div class=\"note\">尚未开始分析。载入基因型或 chrY BAM 并点「开始分型」后，这里会自动填充 Y 树、逐层链路与命中位点。</div>","panelIsogg")}
-  ${renderDetailPanel("detail-ysnp","Y-SNP 分析细节","等待分析 · 载入样本后自动填充","<div class=\"note\">尚未开始分析。Y-SNP 大树载入后，这里会自动填充 Y 树、逐层链路与命中位点。</div>","panelYsnp")}
-  <div class="card toolbar" aria-label="导出">
-    <strong>导出</strong><span class="spacer"></span>
-    <button id="expTxt" disabled>TXT 摘要</button>
-    <button id="expTsv" disabled>TSV 明细</button>
-    <button id="expJson" disabled>JSON</button>
-  </div>`;
+      </div>`;
 }
 
-function mountResultView(){
-  const box=$("result"); if(!box) return;
-  box.innerHTML=resultSkeleton();
-  bindDetailPanels();
+function resetResultView(){
+  const bs=$("boardSub"); if(bs) bs.textContent="等待载入样本 · 尚未开始分析";
+  if($("cardIsogg")) $("cardIsogg").innerHTML=cardPlaceholder("ISOGG 结果");
+  if($("cardYsnp")) $("cardYsnp").innerHTML=cardPlaceholder("Y-SNP 结果");
+  fillDetailPanel("panelIsogg","等待分析 · 载入样本后自动填充",
+    `<div class="note">尚未开始分析。载入基因型或 chrY BAM 并点「开始分型」后，这里会自动填充 Y 树、逐层链路与命中位点。</div>`);
+  fillDetailPanel("panelYsnp","等待分析 · 载入样本后自动填充",
+    `<div class="note">尚未开始分析。Y-SNP 大树载入后，这里会自动填充 Y 树、逐层链路与命中位点。</div>`);
+  ["expPng","expTxt","expTsv","expJson"].forEach(id=>{ const b=$(id); if(b) b.disabled=true; });
 }
 
 function fillDetailPanel(panelId, subTxt, bodyHtml){
@@ -1866,7 +2145,6 @@ function fillDetailPanel(panelId, subTxt, bodyHtml){
 
 function render(){
   if(!lastResult) return;
-  if(!$("cardIsogg")) mountResultView();
   const r=lastResult, stat=r.stat;
   const asmTxt=ASM_LABEL[curAsm]||curAsm;
   const bigName=(BIG.meta&&BIG.meta.label)||"FTDNA Y-DNA Haplotree";
@@ -1874,7 +2152,8 @@ function render(){
   const smallRows=buildSnpRows(r.small,r.posCall,r.rsCall,curAsm);
   const bigRows=buildSnpRows(r.big,r.bigPos,{}, "hg38");
 
-  $("boardSub").textContent=`Y 位点 ${stat.ySites} · 有效 call ${stat.yCalled} · 坐标 ${asmTxt}${treeSourceTxt}`;
+  const autoTxt=stat.asmSource==="header"?"（文件头识别）":stat.asmSource==="position"?"（位点重合识别）":"";
+  $("boardSub").textContent=`${stat.inputFormat?stat.inputFormat+" · ":""}Y 位点 ${stat.ySites} · 有效 call ${stat.yCalled} · 坐标 ${asmTxt}${autoTxt}${treeSourceTxt}`;
   $("cardIsogg").innerHTML=resultCardBody("isogg", r.small, cur.snps.length, "ISOGG 小树 · 策展版");
   $("cardYsnp").innerHTML=resultCardBody("ysnp", r.big, BIG.snps.length, bigName);
 
@@ -2135,19 +2414,48 @@ function readFile(file){
     return;
   }
   pendingBam=null;
+  if(ext==="gz"){
+    readGzipSample(file);
+    return;
+  }
   statusSet("读取文件…",8,`${file.name} · ${(file.size/1048576).toFixed(1)} MB`);
   const reader=new FileReader();
   reader.onerror=()=>{ statusFail("文件读取失败", file.name); };
-  reader.onload=e=>{
-    const txt=String(e.target.result||"");
-    lastInput=txt;
-    // 大文件不回填文本框：把 12MB 文本塞进 textarea 会阻塞主线程十几秒
-    if(txt.length<=200000){ $("paste").value=txt; }
-    else{ $("paste").value=""; $("paste").placeholder=`已载入 ${file.name}（${(file.size/1048576).toFixed(1)} MB），内容较大，未回填文本框；点「开始分型」开始运行`; }
-    statusReset();
-    $("result").innerHTML=`<div class="card">已载入样本：<strong>${file.name}</strong>（${(file.size/1048576).toFixed(1)} MB）。点「开始分型」后才开始运行。</div>`;
-  };
+  reader.onload=e=>{ handleTextSample(String(e.target.result||""), file); };
   reader.readAsText(file);
+}
+
+async function readGzipSample(file){
+  statusSet("解压文件…",8,`${file.name} · ${(file.size/1048576).toFixed(1)} MB`);
+  try{
+    const buf=await file.arrayBuffer();
+    const txt=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    if(/^\s*[\{\[]/.test(txt)){
+      $("result").innerHTML=`<div class="card warn">这是压缩的 JSON 资源，不是基因型样本；请用左侧「外部 Y 树」窗口载入，或解压后用 .txt / .vcf 导入。</div>`;
+      statusFail("不是基因型文件", file.name);
+      return;
+    }
+    handleTextSample(txt,file);
+  }catch(err){
+    statusFail("gzip 解压失败", err&&err.message||String(err));
+    $("result").innerHTML=`<div class="card warn">gzip 解压失败：${err&&err.message||err}。请确认文件是 .txt.gz / .vcf.gz 文本压缩包，而不是 BAM 的 BGZF 数据。</div>`;
+  }
+}
+
+function handleTextSample(txt,file){
+  lastInput=txt;
+  if(txt.length<=200000){ $("paste").value=txt; }
+  else{ $("paste").value=""; $("paste").placeholder=`已载入 ${file.name}（${(file.size/1048576).toFixed(1)} MB），内容较大，未回填文本框；点「开始分型」开始运行`; }
+  statusReset();
+  let fmt={label:"位点矩阵"}, hint={asm:null};
+  try{
+    const head=txt.slice(0,8000).replace(/^\uFEFF/,"").split(/\r?\n/);
+    const isVcf=/^##fileformat=VCF/im.test(head.join("\n")) || head.some(l=>/^#CHROM\t/.test(l));
+    fmt=detectTextFormat(head,isVcf);
+    hint=asmHintFromLines(head);
+  }catch(e){}
+  const asmTxt=hint&&hint.asm?` · ${ASM_LABEL[hint.asm]}（文件头）`:"";
+  $("result").innerHTML=`<div class="card">已载入样本：<strong>${file.name}</strong>（${(file.size/1048576).toFixed(1)} MB）· 识别为 <strong>${fmt.label}</strong>${asmTxt}。点「开始分型」后才开始运行。</div>`;
 }
 
 /* ================= 外部 Y 树窗口 ================= */
@@ -2218,7 +2526,7 @@ $("btnRun").onclick=()=>{
 $("btnClear").onclick=()=>{
   pendingBam=null; lastInput=""; lastResult=null;
   $("paste").value=""; $("paste").placeholder="或粘贴基因型内容，例如：\nrs2032652\tY\t21917313\tTT\nrs9786139\tY\t6753519\tGG";
-  mountResultView(); $("fileInput").value=""; statusReset();
+  resetResultView(); $("fileInput").value=""; statusReset();
 };
 
 
@@ -2262,8 +2570,9 @@ $("btnClear").onclick=()=>{
   });
 })();
 
-/* 首屏预加载结果区骨架，分析完成后就地填充 */
-mountResultView();
+/* 首屏绑定细节面板并复位结果占位，分析完成后就地填充 */
+bindDetailPanels();
+resetResultView();
 </script>
 </body>
 </html>

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tool-version" content="1.7.33">
-<meta name="tool-build" content="2026-12-15">
-<title>Y染色体分型工具 v1.7.33</title>
+<meta name="tool-version" content="1.7.35">
+<meta name="tool-build" content="2026-12-16">
+<title>Y染色体分型工具 v1.7.35</title>
 <style>
 /* 点击不产生系统高亮/聚焦色块（移动端 WebView 的蓝色 tap 高亮就是它） */
 *{-webkit-tap-highlight-color:transparent}
@@ -389,21 +389,21 @@ button:not(.detail-toggle):not(.ext-toggle):active{transform:scale(1.03)}
     <button class="ext-toggle" id="extTreeToggle" type="button" aria-expanded="false" aria-controls="extTreeBody">
       <span class="detail-head-text">
         <span class="detail-title">外部 Y 树（可选）</span>
-        <span class="detail-sub" id="extTreeHeadSub">默认收起 · 未启用时自动载入 FTDNA 大树</span>
+        <span class="detail-sub" id="extTreeHeadSub">默认收起 · 未启用时自动载入默认大树</span>
       </span>
       <span class="ext-badge" id="extTreeBadge">未启用</span>
       <span class="detail-chevron" aria-hidden="true">⌄</span>
     </button>
     <div class="ext-body" id="extTreeBody" aria-hidden="true">
       <div class="ext-inner">
-        <div class="note" style="margin:0 0 10px">载入 FTDNA / 23魔方 Y 树 JSON 或 JSON.GZ。添加外部树后，本次分析只使用外部树，不再自动下载 FTDNA 大树；移除后恢复默认 FTDNA。</div>
+        <div class="note" style="margin:0 0 10px">载入 YFull / FTDNA / 23魔方 Y 树 JSON、JSON.GZ 或 ZIP 资源包。添加外部树后，本次分析只使用外部树，不再自动下载默认大树；移除后恢复默认大树。</div>
         <div class="ext-drop" id="extTreeDrop">
-          <div class="big">点击选择或拖入外部树 JSON / JSON.GZ 到此处</div>
-          <div class="note">支持标准 nodes 树包，例如 <code>tree_mofang.json.gz</code>；载入后需再点「开始分型」。</div>
-          <input type="file" id="extTreeInput" accept=".json,.gz,.json.gz">
+          <div class="big">点击选择或拖入外部树 JSON / JSON.GZ / ZIP 到此处</div>
+          <div class="note">支持标准 nodes 树包（含 zip 资源包）；载入后需再点「开始分型」。</div>
+          <input type="file" id="extTreeInput" accept=".json,.gz,.json.gz,.zip">
         </div>
         <div class="ext-status-row">
-          <span class="note" id="extTreeStatus">未载入外部树；将使用默认 FTDNA 大树</span>
+          <span class="note" id="extTreeStatus">未载入外部树；将使用默认大树</span>
           <button id="extTreeRemove" disabled>移除外部树</button>
         </div>
       </div>
@@ -510,8 +510,8 @@ button:not(.detail-toggle):not(.ext-toggle):active{transform:scale(1.03)}
       <li>无父系保护：Y 位点 &lt;2、无衍生支持，或仅 1 个衍生且路径覆盖 &lt;2% 时判“未检出”，不硬报单标记支系。</li>
       <li>低覆盖样本（参考 SNP 覆盖不足）结果仅供参考，建议结合更多 Y-SNP 测序或芯片位点复核。本工具不替代专业谱系检测。</li>
       <li>BAM 测序样本：面板可直接拖入 chrY BAM，在前端按位点 pileup 取等位（无需索引，顺序流式读取）；门槛默认深度≥3、次等位≥20% 判异质、MAPQ≥20、碱基质量≥20，杂合位点单列不计纯合打分。配套命令行脚本 <code>y_hg_bam.py</code>（pysam）口径一致，可备用导出位点表。</li>
-      <li>坐标转换资源不内嵌：首次点「开始分型」时从 Gitee 载入 hg19 / hg38 / T2T 三套 SNP 表与参考树，之后缓存在内存复用；Y-SNP 大树默认载入 FTDNA，若在「外部 Y 树」窗口添加了树资源，则跳过 FTDNA 下载。</li>
-      <li><strong>工具版本 v1.7.33 · 构建 2026-12-15 22:45</strong>。本页为单文件 HTML，坐标资源首次从 Gitee 载入；基因型与 BAM 全程只在浏览器本地处理，不上传。旧版算法结果已作废，请以本版本为准。</li>
+      <li>坐标转换资源不内嵌：首次点「开始分型」时从 Gitee 载入 hg19 / hg38 / T2T 三套 SNP 表与参考树，之后缓存在内存复用；Y-SNP 大树默认载入 Gitee YFull 树，若在「外部 Y 树」窗口添加了树资源，则跳过默认树下载。</li>
+      <li><strong>工具版本 v1.7.35 · 构建 2026-12-16 06:50</strong>。本页为单文件 HTML，坐标资源首次从 Gitee 载入；基因型与 BAM 全程只在浏览器本地处理，不上传。旧版算法结果已作废，请以本版本为准。</li>
     </ul>
   </div>
 
@@ -526,9 +526,9 @@ window.__BIG_GZ__ = null;
 
 /* ================= 参考集（多坐标版本可插拔） ================= */
 let REF = null;
-const TOOL_VERSION = "1.7.33";
-const BUILD_DATE = "2026-12-15";
-const BUILD_TIME = "22:45";
+const TOOL_VERSION = "1.7.35";
+const BUILD_DATE = "2026-12-16";
+const BUILD_TIME = "06:50";
 const $=id=>document.getElementById(id);
 
 /* ================= 运行状态（吸顶显示，全程可见） ================= */
@@ -584,29 +584,29 @@ let curAsm = "hg19";
 let cur = {byHg:{},byRs:{},snps:[]};
 let children = {}, ROOT = "Root";
 
-// Y-SNP 完整大树（独立于 ISOGG 小树；默认 FTDNA，也可由用户外部树替换）
+// Y-SNP 完整大树（独立于 ISOGG 小树；默认 Gitee YFull 树，也可由用户外部树替换）
 const BIG = {loaded:false, external:false, byHg:{}, children:{}, root:null, snps:[], meta:null, segs:[]};
-function bigTreeLabel(){ return (BIG.meta&&BIG.meta.label)||"FTDNA Y-DNA Haplotree"; }
+function bigTreeLabel(){ return (BIG.meta&&BIG.meta.label)||"YFull YTree"; }
 function syncExtTreeUI(){
   const badge=$("extTreeBadge"), sub=$("extTreeHeadSub"), status=$("extTreeStatus"), rm=$("extTreeRemove");
   if(!badge) return;
   if(BIG.loaded && BIG.external){
-    badge.textContent="已载入 · 跳过 FTDNA";
+    badge.textContent="已载入 · 跳过默认树";
     badge.classList.add("on");
-    sub.textContent="外部树已启用 · 跳过 FTDNA 下载";
+    sub.textContent="外部树已启用 · 跳过默认树下载";
     status.textContent=`当前外部树：${bigTreeLabel()} · ${BIG.snps.length} 位点${BIG.meta&&BIG.meta.dedup?` · 去重 ${BIG.meta.dedup}`:""}`;
     rm.disabled=false;
   }else if(BIG.loaded){
-    badge.textContent="默认 FTDNA";
+    badge.textContent="默认大树";
     badge.classList.remove("on");
-    sub.textContent="当前使用默认 FTDNA 大树";
+    sub.textContent="当前使用默认大树";
     status.textContent=`当前默认树：${bigTreeLabel()} · ${BIG.snps.length} 位点`;
     rm.disabled=true;
   }else{
     badge.textContent="未启用";
     badge.classList.remove("on");
-    sub.textContent="默认收起 · 未启用时自动载入 FTDNA 大树";
-    status.textContent="未载入外部树；将使用默认 FTDNA 大树";
+    sub.textContent="默认收起 · 未启用时自动载入默认大树";
+    status.textContent="未载入外部树；将使用默认大树";
     rm.disabled=true;
   }
 }
@@ -788,7 +788,7 @@ async function buildBigFromObj(obj, origin){
       if(pn){ (kids[pn]=kids[pn]||[]).push(name); }
     }
     if(i%10000===0){
-      box.innerHTML=`<div class="card">正在建立${isMofang?"23魔方":"FTDNA"}大树索引… ${Math.round(100*i/nodes.length)}%（${snps.length} 位点）</div>`;
+      box.innerHTML=`<div class="card">正在建立大树索引… ${Math.round(100*i/nodes.length)}%（${snps.length} 位点）</div>`;
       await yieldTick();
     }
   }
@@ -796,7 +796,7 @@ async function buildBigFromObj(obj, origin){
   BIG.snps=snps; BIG.byHg=byHg;
   BIG.children=(obj.children&&Object.keys(obj.children).length)?obj.children:kids;
   BIG.root=nodes[0]?nodes[0][0]:ROOT;
-  BIG.meta={label:obj.label||(isMofang?"23魔方 Y 遗传标记树":"FTDNA Y-DNA Haplotree"),
+  BIG.meta={label:obj.label||(isMofang?"23魔方 Y 遗传标记树":"YFull YTree"),
     source:obj.source||"", build:obj.build||"", id:obj.id||"",
     dedup:skipped, dedupPolicy:isMofang?"name+position跨节点去重":""};
   BIG.segs=obj.segs||[];
@@ -882,16 +882,17 @@ async function parsePackFile(file, onProgress){
     const names=z.names();
     const out={};
     for(const n of names){
-      if(/ftdna.*\.json(\.gz)?$/.test(n) || /ftdna_y_tree/.test(n)){
+      if(bigEntryIn([n])){
         step("解压 "+n+" …");
         const bytes=await z.read(n);
-        out.big = n.endsWith(".gz") ? await gunzipBytes(bytes) : JSON.parse(new TextDecoder().decode(bytes));
+        const obj = n.endsWith(".gz") ? await gunzipBytes(bytes) : JSON.parse(new TextDecoder().decode(bytes));
+        if(obj && Array.isArray(obj.nodes)) out.big = obj;
       } else if(/^res_(hg19|hg38|t2t|tree)\.json(\.gz)?$/.test(n)){
         const bytes=await z.read(n);
         out[n.replace(/\.gz$/,"")] = n.endsWith(".gz") ? await gunzipBytes(bytes) : JSON.parse(new TextDecoder().decode(bytes));
       }
     }
-    if(!out.big && !out["res_hg19"]) throw new Error("ZIP 内没有可识别的资源（需 ftdna…json.gz 或 res_*.json）");
+    if(!out.big && !out["res_hg19"]) throw new Error("ZIP 内没有可识别的资源（需 yfull/ftdna…json.gz 或 res_*.json）");
     return out;
   }
   if(name.endsWith(".gz")){
@@ -1098,16 +1099,31 @@ async function applyPack(out, srcLabel){
 
 function pickBigFile(name){
   const n=(name||"").toLowerCase();
-  if(/ftdna/.test(n)) return "ftdna";
+  if(/ftdna/i.test(n)) return "ftdna";
+  if(/yfull|ytree/i.test(n)) return "yfull";
   return null;
 }
 
 function warn(t){ return `<div class="card warn">${t}</div>`; }
 
 // Gitee 仓库（API 返回 Access-Control-Allow-Origin:*，file:// 页面也能跨域取到）
-const GITEE_REPO = localStorage.getItem("ytree_gitee_repo") || "mothdna/chip-data-studio";
-const GITEE_PACK = localStorage.getItem("ytree_gitee_pack") || "Y_tree_resources_v1.5.5.zip";
-const GITEE_API = `https://gitee.com/api/v5/repos/${GITEE_REPO}/contents/`;
+const GITEE_REPO = localStorage.getItem("ytree_gitee_repo") || "mothdna/ytree-of-yfull";
+const GITEE_PACK = localStorage.getItem("ytree_gitee_pack") || "YFull-YTree-v14.06.0.zip";
+
+// 大树包条目匹配：兼容 ftdna / yfull（坐标版标准结构）；不含 res_* 小树表与 raw current_tree
+function bigEntryIn(names){
+  const list=names||[];
+  const base=n=>(n||"").split("/").pop().toLowerCase();
+  const good=n=>{
+    const b=base(n);
+    if(!b) return false;
+    if(b==="current_tree.json"||b==="current_tree.json.gz") return false;
+    return /(ftdna|yfull|ytree)/.test(b) || /_y_tree/.test(b);
+  };
+  const gz=list.filter(n=>good(n)&&/\.json\.gz$/i.test(n));
+  const plain=list.filter(n=>good(n)&&/\.json$/i.test(n));
+  return gz[0]||plain[0]||null;
+}
 
 function b64ToBytes(b64){
   const bin=atob(b64.replace(/\s+/g,""));
@@ -1116,36 +1132,50 @@ function b64ToBytes(b64){
   return u8;
 }
 
+// 大树候选源：优先新 Gitee YFull 仓库；取不到标准大树时回退旧 FTDNA 大包
+const BIG_SOURCES = [
+  {repo: GITEE_REPO, pack: GITEE_PACK, label: "YFull YTree"},
+  {repo: "mothdna/chip-data-studio", pack: "Y_tree_resources_v1.5.5.zip", label: "FTDNA Y-DNA Haplotree"}
+];
+
 // 从 Gitee API 拉 zip → 浏览器内解压 → 大树（带超时，网络不通时快速降级到引导面板）
 async function loadGiteeBig(onProgress, timeoutMs){
-  const box=$("result");
   const step=t=>onProgress?onProgress(t):null;
-  const ctrl=("AbortController" in window)?new AbortController():null;
-  const timer=setTimeout(()=>{ if(ctrl) ctrl.abort(); }, timeoutMs||20000);
-  try{
-    step("连接 Gitee 仓库…");
-    const r=await fetch(GITEE_API+GITEE_PACK,{cache:"no-store", signal:ctrl?ctrl.signal:undefined});
-    if(!r.ok) throw new Error("Gitee API HTTP "+r.status);
-    step("接收资源包（约 10 MB）…");
-    const j=await r.json();
-    if(!j.content) throw new Error("仓库返回内容为空");
-    const u8=b64ToBytes(j.content);
-    step("解压资源包…");
-    const z=zipEntries(u8);
-    const entry=(z.names().find(n=>/ftdna.*\.json\.gz$/.test(n))||z.names().find(n=>/ftdna.*\.json$/.test(n)));
-    if(!entry) throw new Error("资源包内没有 FTDNA 大树");
-    const bytes=await z.read(entry);
-    step("解析 FTDNA 大树…");
-    const obj=entry.endsWith(".gz")?await gunzipBytes(bytes):JSON.parse(new TextDecoder().decode(bytes));
-    await buildBigFromObjAsync(obj);
-    return obj;
-  }finally{ clearTimeout(timer); }
+  let lastErr=null;
+  for(const src of BIG_SOURCES){
+    const ctrl=("AbortController" in window)?new AbortController():null;
+    const timer=setTimeout(()=>{ if(ctrl) ctrl.abort(); }, timeoutMs||20000);
+    try{
+      step(`连接 Gitee ${src.repo}…`);
+      const url=`https://gitee.com/api/v5/repos/${src.repo}/contents/${encodeURIComponent(src.pack)}`;
+      const r=await fetch(url,{cache:"no-store", signal:ctrl?ctrl.signal:undefined});
+      if(!r.ok) throw new Error("Gitee API HTTP "+r.status);
+      step("接收资源包（约 5 MB）…");
+      const j=await r.json();
+      if(!j.content) throw new Error("仓库返回内容为空");
+      const u8=b64ToBytes(j.content);
+      step("解压资源包…");
+      const z=zipEntries(u8);
+      const entry=bigEntryIn(z.names());
+      if(!entry) throw new Error("资源包内没有可识别的大树（需 yfull/ftdna…json.gz）");
+      const bytes=await z.read(entry);
+      step("解析大树…");
+      const obj=entry.endsWith(".gz")?await gunzipBytes(bytes):JSON.parse(new TextDecoder().decode(bytes));
+      if(!obj || !Array.isArray(obj.nodes)) throw new Error("大树包不是坐标版标准结构（原始 YFull 树未含位点坐标，无法分型）");
+      await buildBigFromObjAsync(obj);
+      return obj;
+    }catch(e){
+      lastErr=e;
+      // 主源失败才尝试兜底源；超时/中断也继续下一个
+    }finally{ clearTimeout(timer); }
+  }
+  throw lastErr||new Error("大树资源载入失败");
 }
 
 // 资源缺失时的引导面板：三条离线可用路径，不再静默卡在占位
 function packGuide(reason){
   return `<div class="card warn">
-    <div style="font-weight:600;margin-bottom:6px">FTDNA 大树尚未载入：${reason||"未找到资源"}</div>
+    <div style="font-weight:600;margin-bottom:6px">默认大树尚未载入：${reason||"未找到资源"}</div>
     <div style="line-height:1.9">
       1）自动：本页会优先尝试 Gitee 仓库 <code>${GITEE_REPO}</code> 的 <code>${GITEE_PACK}</code>（API 带 CORS 头，可跨域）。<br>
       2）本地：把 <code>resources/ytree_big.js</code> 放到本 HTML 同目录的 <code>resources/</code> 下，双击即自动载入。<br>
@@ -1156,9 +1186,9 @@ function packGuide(reason){
 async function loadRemoteBig(key){
   const box=$("result");
   try{
-    statusSet("从 Gitee 载入 FTDNA 大树…",null,"约 10 MB");
+    statusSet("从 Gitee 载入大树…",null,"约 5 MB");
     await loadGiteeBig(t=>statusSet(t,null));
-    box.innerHTML=`<div class="card">已载入 FTDNA 大树：${BIG.snps.length} 位点（${BIG.meta.label}）。载入基因型或 BAM 即可出双参考结果。</div>`;
+    box.innerHTML=`<div class="card">已载入大树：${BIG.snps.length} 位点（${BIG.meta.label}）。载入基因型或 BAM 即可出双参考结果。</div>`;
     statusDone("大树就绪", `${BIG.snps.length} 位点 · v${TOOL_VERSION}`);
     if(lastInput.trim()) run(lastInput);
     return true;
@@ -1189,7 +1219,7 @@ async function ensureBigLoaded(quiet){
   BIG_TASK=(async()=>{
     const say=(t,pct)=>{ if(!quiet) statusSet(t,pct); };
     if(window.__BIG_GZ__){
-      say("解压内嵌 FTDNA 大树…",62);
+      say("解压内嵌大树…",62);
       try{ await buildBigFromObjAsync(await gunzipB64(window.__BIG_GZ__)); return true; }
       catch(e){ BIG_ERR="内嵌大树解压失败："+(e.message||e); return false; }
     }
@@ -1666,6 +1696,7 @@ function pickAssembly(posCall){
 async function run(text){
   if(RUNNING) return;
   RUNNING=true; $("btnRun").disabled=true; STATUS_T0=performance.now();
+  if(CLEAR_BUSY){ CLEAR_SEQ++; CLEAR_BUSY=false; resetResultView(); }
   $("result").innerHTML="";
   try{
     statusSet("读取基因型数据…",15,`输入 ${(text.length/1024).toFixed(0)} KB`);
@@ -1860,6 +1891,7 @@ async function runBam(bamFile){
   if(!YB){ $("result").innerHTML=`<div class="card warn">BAM 解析模块未载入，无法直读 BAM。</div>`; return; }
   if(RUNNING) return;
   RUNNING=true; $("btnRun").disabled=true; STATUS_T0=performance.now();
+  if(CLEAR_BUSY){ CLEAR_SEQ++; CLEAR_BUSY=false; resetResultView(); }
   $("result").innerHTML="";
   try{
     statusSet("准备解析 BAM…",5,`${bamFile.name} · ${(bamFile.size/1048576).toFixed(1)} MB`);
@@ -2181,6 +2213,62 @@ function cardPlaceholder(label){
       </div>`;
 }
 
+/* ===== 清空退场：结果数值错峰淡出，落位后再切回占位 ===== */
+let CLEAR_SEQ=0, CLEAR_BUSY=false;
+const EXIT_OUT_EASE="cubic-bezier(.3,0,1,1)";   /* M3 emphasized 加速退出 */
+const EXIT_IN_EASE="cubic-bezier(.2,0,0,1)";    /* M3 emphasized 减速进入 */
+function resultHasValues(){
+  /* 只有真正出过分型结果的卡片才有 .rc-chain（占位卡没有） */
+  return ["cardIsogg","cardYsnp"].some(id=>{ const c=$(id); return c && c.querySelector(".rc-chain"); });
+}
+/* 数值元素（DOM 顺序）：置信徽标 → 主分型 → 树名 → 3 个指标值 → 链路徽标 */
+function resultValueNodes(card){
+  return [...card.querySelectorAll(".rc-kicker .conf, .rc-call, .rc-meta, .rc-metric .v, .rc-chain")];
+}
+function animateResultOut(){
+  const canAnim=typeof Element!=="undefined" && Element.prototype.animate && !(REDUCE_MOTION && REDUCE_MOTION.matches);
+  if(!canAnim || !resultHasValues()) return Promise.resolve(false);
+  const cards=["cardIsogg","cardYsnp"].map($).filter(Boolean);
+  const DUR=200, STAGGER=14;
+  const anims=[]; let n=0;
+  cards.forEach(c=>{
+    resultValueNodes(c).forEach(el=>{
+      let dy=-3, sc=1;
+      if(el.classList.contains("rc-call")){ dy=-8; sc=.97; }
+      else if(el.classList.contains("conf")){ dy=-2; sc=.92; }
+      else if(el.classList.contains("v")){ dy=-5; sc=1; }
+      const a=el.animate([
+        {opacity:1, transform:"translateY(0) scale(1)"},
+        {opacity:0, transform:`translateY(${dy}px) scale(${sc})`}
+      ], {duration:DUR, delay:n*STAGGER, easing:EXIT_OUT_EASE, fill:"both"});
+      anims.push(a); n++;
+    });
+  });
+  const total=DUR+Math.max(0,n-1)*STAGGER+80;
+  const done=new Promise(res=>{
+    let left=anims.length;
+    if(!left) return res();
+    const tick=()=>{ if(--left<=0) res(); };
+    anims.forEach(a=>{ a.finished.then(tick, tick); });
+  });
+  const fallback=new Promise(res=>setTimeout(res, total));
+  return Promise.race([done, fallback]).then(()=>true);
+}
+/* 占位数值轻抬入场（与退场同一错峰节奏） */
+function animatePlaceholderIn(){
+  if(!(typeof Element!=="undefined" && Element.prototype.animate) || (REDUCE_MOTION && REDUCE_MOTION.matches)) return;
+  let n=0;
+  ["cardIsogg","cardYsnp"].map($).filter(Boolean).forEach(c=>{
+    c.querySelectorAll(".rc-kicker .conf, .rc-call, .rc-metric .v").forEach(el=>{
+      el.animate([
+        {opacity:0, transform:"translateY(5px)"},
+        {opacity:1, transform:"translateY(0)"}
+      ], {duration:240, delay:n*16, easing:EXIT_IN_EASE, fill:"backwards"});
+      n++;
+    });
+  });
+}
+
 function resetResultView(){
   const bs=$("boardSub"); if(bs) bs.textContent="等待载入样本 · 尚未开始分析";
   if($("cardIsogg")) $("cardIsogg").innerHTML=cardPlaceholder("ISOGG 结果");
@@ -2207,8 +2295,8 @@ function render(){
   if(!lastResult) return;
   const r=lastResult, stat=r.stat;
   const asmTxt=ASM_LABEL[curAsm]||curAsm;
-  const bigName=(BIG.meta&&BIG.meta.label)||"FTDNA Y-DNA Haplotree";
-  const treeSourceTxt=BIG.external?" · 外部树（已跳过 FTDNA）":"";
+  const bigName=(BIG.meta&&BIG.meta.label)||"YFull YTree";
+  const treeSourceTxt=BIG.external?" · 外部树（已跳过默认树）":"";
   const smallRows=buildSnpRows(r.small,r.posCall,r.rsCall,curAsm);
   const bigRows=buildSnpRows(r.big,r.bigPos,{}, "hg38");
 
@@ -2240,10 +2328,10 @@ function bindExport(rows){
     const r=lastResult; let t=`Y 染色体分型结果\n======================\n工具版本: v${TOOL_VERSION}（构建 ${BUILD_DATE} ${BUILD_TIME}）\n`;
     const line=(tag,s,total)=>{ if(!s) return `${tag}: 未载入\n`; return `${tag}: ${s.best==="Root"?"未能分型":s.best}  ${s.conf.t}  覆盖 ${s.covered}/${total} (${s.coverPct.toFixed(1)}%)  der/anc ${s.der}/${s.anc}\n`; };
     t+=line("ISOGG 小树",r.small,cur.snps.length);
-    t+=line(BIG.meta&&BIG.meta.label||"FTDNA 大树",r.big,BIG.snps.length);
+    t+=line(BIG.meta&&BIG.meta.label||"默认大树",r.big,BIG.snps.length);
     t+=`\nY 位点: ${r.stat.ySites}  有效call: ${r.stat.yCalled}\n`;
     if(r.small){ t+=`\nISOGG 系统发育链:\n`+fmtChain(r.small.res)+"\n"; }
-    if(r.big){ t+=`\n${BIG.meta&&BIG.meta.label||"FTDNA"} 系统发育链:\n`+fmtChain(r.big.res)+"\n"; }
+    if(r.big){ t+=`\n${BIG.meta&&BIG.meta.label||"默认大树"} 系统发育链:\n`+fmtChain(r.big.res)+"\n"; }
     t+=`\n命中 SNP 明细:\n`;
     rows.forEach(({hg,s,st,call})=>{ t+=`${hg}\t${s.n}\t${s.rs||"-"}\t${s.p}\t${s.anc}->${s.der}\t${call}\t${st}\n`; });
     download("Y染色体分型摘要.txt",t);
@@ -2346,7 +2434,7 @@ function renderPng(){
   panel(pad,"ISOGG 结果","ISOGG 小树 · 策展版", s.noEvidence?"未检出":s.best,
         s.conf, s.covered, cur.snps.length, s.derived, s.anc, s.other, "#0a58ca");
   if(b){
-    panel(pad+colW+gap,"Y-SNP 结果",(BIG.meta&&BIG.meta.label)||"FTDNA Y-DNA Haplotree", b.noEvidence?"未检出":b.best, b.conf, b.covered, BIG.snps.length, b.derived, b.anc, b.other, "#0b7285");
+    panel(pad+colW+gap,"Y-SNP 结果",(BIG.meta&&BIG.meta.label)||"YFull YTree", b.noEvidence?"未检出":b.best, b.conf, b.covered, BIG.snps.length, b.derived, b.anc, b.other, "#0b7285");
   } else {
     pngRound(ctx,pad+colW+gap,panelY,colW,panelH,16,"#ffffff","#dfe5ec");
     ctx.fillStyle="#0b7285"; ctx.font="bold 13px sans-serif"; ctx.fillText("Y-SNP 结果",pad+colW+gap+20,panelY+30);
@@ -2383,7 +2471,7 @@ function renderPng(){
   });
 
   ctx.fillStyle="#98a2ad"; ctx.font="12px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
-  ctx.fillText(`参考：ISOGG 策展版快照 + ${(BIG.meta&&BIG.meta.label)||"FTDNA Y-DNA Haplotree"} · 本地分型 · 外部坐标资源 · v${TOOL_VERSION}（${BUILD_DATE} ${BUILD_TIME}）`,pad,H-44);
+  ctx.fillText(`参考：ISOGG 策展版快照 + ${(BIG.meta&&BIG.meta.label)||"YFull YTree"} · 本地分型 · 外部坐标资源 · v${TOOL_VERSION}（${BUILD_DATE} ${BUILD_TIME}）`,pad,H-44);
   ctx.fillText("仅供祖源研究参考，不构成医学或临床结论",pad,H-22);
   const name="Y染色体分型结果卡_"+(s.noEvidence?"未检出":s.best)+(b?(b.noEvidence?"_未检出":"_"+b.best):"")+".png";
   const a=document.createElement("a"); a.href=canvas.toDataURL("image/png"); a.download=name; a.click();
@@ -2409,7 +2497,7 @@ function switchAsm(a){
 async function loadPack(obj){
   if(!obj) throw new Error("资源包为空");
   if(Array.isArray(obj.nodes)){
-    // 完整大树（FTDNA）：作为第二参考独立载入，不替换 ISOGG 小树
+    // 完整大树（YFull / FTDNA 等）：作为第二参考独立载入，不替换 ISOGG 小树
     await buildBigFromObj(obj);
     return;
   }
@@ -2531,8 +2619,8 @@ async function loadExternalTreeFile(file){
   if(!file) return;
   if(RUNNING){ $("extTreeStatus").textContent="当前正在分型，请结束后再载入外部树"; return; }
   const name=(file.name||"").toLowerCase();
-  if(!/\.(json|json\.gz|gz)$/.test(name)){
-    $("extTreeStatus").textContent="请选择 .json 或 .json.gz 树资源";
+  if(!/\.(json|json\.gz|gz|zip)$/.test(name)){
+    $("extTreeStatus").textContent="请选择 .json / .json.gz / .zip 树资源";
     return;
   }
   try{
@@ -2542,8 +2630,8 @@ async function loadExternalTreeFile(file){
     statusSet("建立外部树索引…",55,`${(file.size/1048576).toFixed(1)} MB`);
     await buildBigFromObj(out.big, "external");
     lastResult=null; pendingBam=pendingBam||null;
-    $("result").innerHTML=`<div class="card">已载入外部树：<strong>${bigTreeLabel()}</strong>（${BIG.snps.length} 位点${BIG.meta&&BIG.meta.dedup?`，去重 ${BIG.meta.dedup}`:""}）。已跳过 FTDNA 大树；请再选择基因型文件 / BAM，点「开始分型」。</div>`;
-    statusDone("外部树已载入", `${bigTreeLabel()} · ${BIG.snps.length} 位点 · 已跳过 FTDNA`);
+    $("result").innerHTML=`<div class="card">已载入外部树：<strong>${bigTreeLabel()}</strong>（${BIG.snps.length} 位点${BIG.meta&&BIG.meta.dedup?`，去重 ${BIG.meta.dedup}`:""}）。已跳过默认大树；请再选择基因型文件 / BAM，点「开始分型」。</div>`;
+    statusDone("外部树已载入", `${bigTreeLabel()} · ${BIG.snps.length} 位点 · 已跳过默认树`);
     syncExtTreeUI();
     setTimeout(()=>{ if(!RUNNING) statusHide(); }, 1800);
   }catch(err){
@@ -2564,7 +2652,7 @@ function bindExtTreeUI(){
   $("extTreeRemove").onclick=()=>{
     if(!BIG.loaded || !BIG.external) return;
     resetBigTree();
-    lastResult=null; $("result").innerHTML=`<div class="card">外部树已移除。下次点「开始分型」将自动载入 FTDNA 大树。</div>`;
+    lastResult=null; $("result").innerHTML=`<div class="card">外部树已移除。下次点「开始分型」将自动载入默认大树。</div>`;
     statusReset(); syncExtTreeUI();
   };
   syncExtTreeUI();
@@ -2587,7 +2675,16 @@ $("btnRun").onclick=()=>{
 $("btnClear").onclick=()=>{
   pendingBam=null; lastInput=""; lastResult=null;
   $("paste").value=""; $("paste").placeholder="或粘贴基因型内容，例如：\nrs2032652\tY\t21917313\tTT\nrs9786139\tY\t6753519\tGG";
-  resetResultView(); $("fileInput").value=""; statusReset();
+  $("fileInput").value=""; statusReset();
+  if(CLEAR_BUSY) return;              /* 上一次退场未结束，不重复触发 */
+  const seq=++CLEAR_SEQ;
+  CLEAR_BUSY=true;
+  animateResultOut().then(had=>{
+    if(seq!==CLEAR_SEQ) return;       /* 退场期间已开始新的分型 */
+    resetResultView();
+    CLEAR_BUSY=false;
+    if(had) animatePlaceholderIn();
+  });
 };
 
 

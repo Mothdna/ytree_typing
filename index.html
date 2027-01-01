@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tool-version" content="1.7.58">
+<meta name="tool-version" content="1.7.59">
 <meta name="tool-build" content="2027-01-01">
-<title>Y染色体分型工具 v1.7.58</title>
+<title>Y染色体分型工具 v1.7.59</title>
 <style>
 /* 点击不产生系统高亮/聚焦色块（移动端 WebView 的蓝色 tap 高亮就是它） */
 *{-webkit-tap-highlight-color:transparent}
@@ -581,7 +581,7 @@ button:not(.detail-toggle):not(.ext-toggle):active{transform:scale(1.03)}
       <li>BAM 测序样本：面板可直接拖入 chrY BAM，在前端按位点 pileup 取等位（无需索引，顺序流式读取）；门槛默认深度≥3、次等位≥20% 判异质、MAPQ≥20、碱基质量≥20，杂合位点单列不计纯合打分。配套命令行脚本 <code>y_hg_bam.py</code>（pysam）口径一致，可备用导出位点表。</li>
       <li>chrY FASTA 样本：支持 .fa / .fasta / .fna（含 .fa.gz，以及多条记录 FASTA 中的 chrY 记录）；按序列长度自动判定 hg19 / hg38 / T2T，按参考树位点坐标逐位取碱基（=derived / =ancestral / 其他→other、N→缺失）参与分型；仅适用整条 chrY 序列，古DNA 模式（仅 BAM）不适用。</li>
       <li>坐标与大树按需载入：点「开始分型」时优先读取同目录 resources/ 下的 ytree_small.js / ytree_big.js（脚本标签加载，file:// 与 GitHub Pages 同源均可用）；未找到 sidecar 时从 Gitee 在线仓库拉取并缓存于内存。若在「外部 Y 树」窗口添加树资源，则本次分析改用外部树。</li>
-      <li><strong>工具版本 v1.7.58 · 构建 2027-01-01 13:30</strong>。本页为瘦版 HTML，坐标与大树优先读同目录 resources/，未找到时从 Gitee 在线拉取；基因型与 BAM 全程只在浏览器本地处理，不上传。旧版算法结果已作废，请以本版本为准。</li>
+      <li><strong>工具版本 v1.7.59 · 构建 2027-01-01 22:15</strong>。本页为瘦版 HTML，坐标与大树优先读同目录 resources/，未找到时从 Gitee 在线拉取；基因型与 BAM 全程只在浏览器本地处理，不上传。旧版算法结果已作废，请以本版本为准。</li>
     </ul>
   </div>
 
@@ -596,10 +596,10 @@ window.__BIG_GZ__ = null;
 
 /* ================= 参考集（多坐标版本可插拔） ================= */
 let REF = null;
-const TOOL_VERSION = "1.7.58";
+const TOOL_VERSION = "1.7.59";
 let RUN_ANCIENT=false;
 const BUILD_DATE = "2027-01-01";
-const BUILD_TIME = "13:30";
+const BUILD_TIME = "22:15";
 const $=id=>document.getElementById(id);
 
 /* ================= 运行状态（吸顶显示，全程可见） ================= */
@@ -2301,7 +2301,8 @@ function terminalDisplayName(sum){
 function terminalDisplaySub(sum){
   return sum && sum.displaySub ? sum.displaySub : "";
 }
-/* 父系分层 / 星簇辐射 强化学习策略：特征提取与贪心推理（训练与线上共用同一实现） */
+/* 父系分层 / 星簇辐射 强化学习策略：特征提取与贪心推理（训练与线上共用同一实现）
+   v2：展开主链间隙中间节点；区分 STRAT_ABOVE（上一层与本层之间切层）与 STRAT_BELOW（本层与下游支系之间切层）。 */
 (function(root, factory){
   if(typeof module==="object" && module.exports) module.exports = factory();
   else root.RLPaternalCore = factory();
@@ -2312,15 +2313,17 @@ function terminalDisplaySub(sum){
     {code:"BACK_1", label:"回退 1 层", stop:false},
     {code:"RESOLVED", label:"已细分支系", stop:true},
     {code:"STAR", label:"星簇辐射候选", stop:true},
-    {code:"STRATIFIED", label:"父系分层·逐层分叉", stop:true},
+    {code:"STRAT_ABOVE", label:"父系分层·上一层与本层间", stop:true},
+    {code:"STRAT_BELOW", label:"父系分层·本层与下游支系间", stop:true},
     {code:"LOWCOV", label:"低覆盖保守上游", stop:true},
     {code:"MIXED", label:"混合/污染冲突", stop:true}
   ];
-  const CLS_NAMES = ["RESOLVED","STAR","STRATIFIED","LOWCOV","MIXED"];
+  const CLS_NAMES = ["RESOLVED","STAR","STRAT_ABOVE","STRAT_BELOW","LOWCOV","MIXED"];
   const CLS_LABELS = {
     RESOLVED:"已细分支系",
     STAR:"星簇辐射候选",
-    STRATIFIED:"父系分层·逐层分叉",
+    STRAT_ABOVE:"父系分层·上一层与本层间",
+    STRAT_BELOW:"父系分层·本层与下游支系间",
     LOWCOV:"低覆盖保守上游",
     MIXED:"混合/污染冲突"
   };
@@ -2338,7 +2341,7 @@ function terminalDisplaySub(sum){
   }
 
   function nodeStats(detail, hg){
-    const d = detail ? detail[hg] : null;
+    const d = (detail && hg != null) ? detail[hg] : null;
     const der = (d && d.derived) || [], anc = (d && d.ancestral) || [];
     const het = (d && d.hetero) || [], oth = (d && d.other) || [], mis = (d && d.missing) || [];
     let Dstr=0, Astr=0;
@@ -2349,8 +2352,24 @@ function terminalDisplaySub(sum){
     return {D,A,H,C,X,Dstr,Astr,Dweak:D-Dstr,called,total,cov:total?called/total:0};
   }
 
-  // 拓扑结构只与参考树有关：用 WeakMap 缓存，避免每次重复扫描
   const TOPO_CACHE = new WeakMap();
+  const PAR_CACHE = new WeakMap();
+
+  function getParentMap(tc){
+    let m = PAR_CACHE.get(tc);
+    if(m) return m;
+    m = new Map();
+    for(const k in tc){
+      if(!Object.prototype.hasOwnProperty.call(tc, k)) continue;
+      const kids = cleanKids(tc, k);
+      for(let i=0;i<kids.length;i++){
+        if(!m.has(kids[i])) m.set(kids[i], k);
+      }
+    }
+    PAR_CACHE.set(tc, m);
+    return m;
+  }
+
   function getTopo(tc, hg){
     let m = TOPO_CACHE.get(tc);
     if(!m){ m = new Map(); TOPO_CACHE.set(tc, m); }
@@ -2388,30 +2407,137 @@ function terminalDisplaySub(sum){
     return t;
   }
 
+  // 返回 u→v 树上路径的中间节点（不含 u 与 v）；v 不在 u 下方时返回 null
+  function pathMids(u, v, PAR){
+    if(u === v) return [];
+    const down = [];
+    let cur = v;
+    const seen = new Set();
+    for(let step=0; step<45 && cur != null && cur !== u; step++){
+      if(seen.has(cur)) return null;
+      seen.add(cur);
+      down.push(cur);
+      cur = PAR.get(cur) || null;
+    }
+    if(cur !== u) return null;
+    down.reverse(); // [m1,...,mk,v]
+    down.pop();     // 去掉末端 v
+    return down;
+  }
+
+  function buildChainInfo(backbone, treeChildren, detail, focalHg){
+    const chain = backbone || [];
+    const tc = treeChildren || {};
+    const PAR = getParentMap(tc);
+    const mainSet = new Set(chain);
+
+    function expand(maxGap){
+      const nodes = [], isMain = [];
+      for(let i=0;i<chain.length;i++){
+        const u = chain[i];
+        if(nodes[nodes.length-1] !== u){ nodes.push(u); isMain.push(true); }
+        else { isMain[isMain.length-1] = true; }
+        if(i < chain.length - 1){
+          const v = chain[i+1];
+          const mids = pathMids(u, v, PAR);
+          if(mids && mids.length > 0){
+            let chosen = mids;
+            if(mids.length > maxGap){
+              chosen = mids.map((m, pos)=>({m, pos, sc:(detail && detail[m] ? 2 : 0) + Math.min(nodeStats(detail,m).Dstr,4)*0.5 - nodeStats(detail,m).Astr*0.5}))
+                .sort((a,b)=> b.sc - a.sc || a.pos - b.pos).slice(0, maxGap)
+                .sort((a,b)=> a.pos - b.pos).map(x=>x.m);
+            }
+            for(const m of chosen){
+              if(m === u || m === v || nodes[nodes.length-1] === m) continue;
+              nodes.push(m); isMain.push(false);
+            }
+          }
+        }
+      }
+      return {nodes, isMain};
+    }
+
+    let ex = expand(4);
+    if(ex.nodes.length > 96) ex = expand(1);
+    const nodes = ex.nodes, isMain = ex.isMain;
+    const prevMain = new Array(nodes.length).fill(null);
+    const nextMain = new Array(nodes.length).fill(null);
+    let lastM = null;
+    for(let i=0;i<nodes.length;i++){
+      prevMain[i] = lastM;
+      if(isMain[i]) lastM = nodes[i];
+    }
+    let nextM = null;
+    for(let i=nodes.length-1;i>=0;i--){
+      nextMain[i] = nextM;
+      if(isMain[i]) nextM = nodes[i];
+    }
+    // 对主链锚点本身，prevMain/nextMain 给相邻主链锚点，便于统一表达“上方主链锚点/下方主链锚点”
+    for(let i=0;i<nodes.length;i++){
+      if(isMain[i]){
+        prevMain[i] = i>0 ? prevMain[i] : null;
+        nextMain[i] = nextMain[i];
+      }
+    }
+    let focalIdx = nodes.length - 1;
+    if(focalHg != null){
+      const fi = nodes.indexOf(focalHg);
+      if(fi >= 0) focalIdx = fi;
+    }
+    return {nodes, isMain, prevMain, nextMain, focalIdx};
+  }
+
+  // 仅用于 RL 候选探索：当主链在本层 focalHg 截住时，向下延伸至多 4 层有位点信号的分支（不修改主分型链）
+  function extendForFocal(backbone, focalHg, treeChildren, detail){
+    const out = (backbone || []).slice();
+    if(!out.length || !treeChildren) return out;
+    const focal = (focalHg != null && out.indexOf(focalHg) >= 0) ? focalHg : out[out.length-1];
+    let cur = focal;
+    for(let step=0; step<4; step++){
+      const kids = cleanKids(treeChildren, cur);
+      let bestK = null, bestSc = 0;
+      for(let i=0;i<kids.length;i++){
+        const k = kids[i];
+        const ks = nodeStats(detail, k);
+        if(ks.total === 0) continue;
+        const sc = ks.Dstr * 2 + ks.cov - ks.Astr * 1.5;
+        if(sc > bestSc){ bestSc = sc; bestK = k; }
+      }
+      if(!bestK) break;
+      if(out.indexOf(bestK) === -1) out.push(bestK);
+      cur = bestK;
+    }
+    return out;
+  }
+
   const FEATURE_NAMES = [
     "bias","posFrac","remFrac","logChainLen","cov","logDstr","logDweak","logAstr",
     "hetFrac","missFrac","pathCov","logPathDstr","logPathAstr","ladderFrac","ladderRecent6",
     "hasKids","topoNKids","topoPoly3","topoInternalFrac","topoChainDepth",
     "covKids","meanKidCov","kidsStrongDFrac","kidsStrongAFrac","logDownDstr","logDownAstr",
     "logBestKidDstr","bestKidCov","ancient","extraRatio",
-    "inter_covUnres","inter_polyUnres","inter_polyRes","inter_ancLowCov","inter_pathLadder","levelsSincePoly"
+    "inter_covUnres","inter_polyUnres","inter_polyRes","inter_ancLowCov","inter_pathLadder","levelsSincePoly",
+    "isGapNode","gapNodeFrac","prevMainDstr","nextMainDstr","prevMainCov","nextMainCov",
+    "focalDstr","focalCov","relFocalPos","isGapAboveFocal","isGapBelowFocal","sibAstrExclFrac",
+    "interFocalWeakGapStrong","interFocalStrongDownWeak","interGapDownWeak","strongFrac"
   ];
 
   function features(inp){
-    const chain = inp.chain || [];
-    if(!chain.length) return new Array(36).fill(0).map((v,i)=>i===0?1:0);
+    const info = inp.chainInfo || buildChainInfo(inp.chain || [], inp.treeChildren || {}, inp.detail || {}, inp.focalHg);
+    const chain = info.nodes;
+    if(!chain.length) return new Array(FEATURE_NAMES.length).fill(0).map((v,i)=>i===0?1:0);
     const detail = inp.detail || {};
     const tc = inp.treeChildren || {};
+    const PAR = getParentMap(tc);
     const last = chain.length - 1;
     const idx = Math.max(0, Math.min(last, inp.idx|0));
     const hg = chain[idx];
     const st = nodeStats(detail, hg);
 
-    let pCalled=0, pTotal=0, pDstr=0, pAstr=0, ladder=0, lad6=0, sincePoly=0;
-    const statArr = new Array(idx+1);
+    let pCalled=0, pTotal=0, pDstr=0, pAstr=0, ladder=0, lad6=0, sincePoly=0, gapCnt=0;
+    for(let j=0;j<info.isMain.length;j++) if(!info.isMain[j]) gapCnt++;
     for(let i=0;i<=idx;i++){
       const s = nodeStats(detail, chain[i]);
-      statArr[i] = s;
       pCalled += s.called; pTotal += s.total; pDstr += s.Dstr; pAstr += s.Astr;
       if(s.Dstr>=2 && s.Astr===0){ ladder++; if(i>=idx-5) lad6++; }
     }
@@ -2448,6 +2574,32 @@ function terminalDisplaySub(sum){
     const ancient = inp.ancient ? 1 : 0;
     const extraRatio = Math.max(0, Math.min(1, +inp.extraRatio || 0));
 
+    const pm = info.prevMain[idx], nm = info.nextMain[idx];
+    const ps = pm ? nodeStats(detail, pm) : null;
+    const ns = nm ? nodeStats(detail, nm) : null;
+    const isGap = info.isMain[idx] ? 0 : 1;
+    const focalIdx = info.focalIdx != null ? info.focalIdx : last;
+    const focalHg = chain[focalIdx];
+    const fs = nodeStats(detail, focalHg);
+
+    // 兄弟支强阴排除比例（当前层所属父节点下，除自身外被祖先型明确排除的兄弟占比）
+    let sibAstrCnt=0, sibCnt=0;
+    const parHg = PAR.get(hg);
+    if(parHg){
+      const sibs = cleanKids(tc, parHg);
+      for(let i=0;i<sibs.length && i<20;i++){
+        const sk = sibs[i];
+        if(sk === hg) continue;
+        sibCnt++;
+        const ss = nodeStats(detail, sk);
+        if(ss.Astr >= 1) sibAstrCnt++;
+      }
+    }
+    const sibExcl = sibCnt>0 ? sibAstrCnt/sibCnt : 0;
+    const dNorm = Math.min(1, st.Dstr/3);
+    const nWeak = 1 - Math.min(1, ((ns && ns.Dstr) || 0)/3);
+    const pStr = Math.min(1, ((ps && ps.Dstr) || 0)/3);
+
     return [
       1, posFrac, 1-posFrac, Math.log(1+chain.length)/4, cov,
       Math.log(1+st.Dstr)/3, Math.log(1+st.Dweak)/2.5, Math.log(1+st.Astr)/2.5,
@@ -2457,15 +2609,29 @@ function terminalDisplaySub(sum){
       covKids, meanKidCov, kidsSDF, kidsSAF, Math.log(1+downD)/2.5, Math.log(1+downA)/2.5,
       Math.log(1+bestKD)/3, bestKC, ancient, extraRatio,
       covKids*(1-kidsSDF), poly3*(1-kidsSDF), poly3*kidsSDF,
-      ancient*(1-cov), pathCov*ladderFrac, Math.min(sincePoly,10)/10
+      ancient*(1-cov), pathCov*ladderFrac, Math.min(sincePoly,10)/10,
+      isGap, chain.length ? gapCnt/chain.length : 0,
+      ps ? Math.log(1+ps.Dstr)/3 : 0, ns ? Math.log(1+ns.Dstr)/3 : 0,
+      ps ? ps.cov : 0, ns ? ns.cov : 0,
+      Math.log(1+fs.Dstr)/3, fs.cov, (idx - focalIdx)/Math.max(1,last),
+      (isGap && idx < focalIdx) ? 1 : 0, (isGap && idx > focalIdx) ? 1 : 0,
+      sibExcl,
+      isGap * dNorm * (1 - Math.min(1, fs.Dstr/3)),                    // 本层未站稳 + 上方间隙层强（STRAT_ABOVE 候选 X）
+      isGap * dNorm * Math.min(1, fs.Dstr/3) * nWeak,                  // 本层强 + 间隙层强 + 下游弱（STRAT_BELOW 候选 Y）
+      isGap * nWeak,
+      st.Dstr/Math.max(1,st.D)
     ];
   }
 
   function allowedActions(idx, chainLen){
-    const out = [false,false,false,true,true,true,true,true];
+    const out = ACTIONS.map((a)=>a.stop);
     if(idx < chainLen-1){ out[0]=true; out[1]=true; }
     if(idx > 0){ out[2]=true; }
     return out;
+  }
+
+  function terminalMask(){
+    return ACTIONS.map(a=>a.stop);
   }
 
   function argmaxAllowed(q, allowed){
@@ -2500,17 +2666,19 @@ function terminalDisplaySub(sum){
   }
 
   function rollout(inp, model){
-    const chain = inp.chain || [];
+    const info = buildChainInfo(inp.chain || [], inp.treeChildren || {}, inp.detail || {}, inp.focalHg);
+    const chain = info.nodes;
     if(!chain.length || !model || !model.W){
-      return {cls:"LOWCOV", label:CLS_LABELS.LOWCOV, node:null, nodeIdx:0, score:0, margin:0, steps:[], probs:{}, reasons:["链为空或模型未加载"]};
+      return {cls:"LOWCOV", label:CLS_LABELS.LOWCOV, group:"LOWCOV", node:null, nodeIdx:0, inMainChain:true, score:0, margin:0, steps:[], probs:{}, chain:[]};
     }
     const maxSteps = model.maxSteps || 20;
     let idx = inp.startIdx!=null ? Math.max(0, Math.min(chain.length-1, inp.startIdx)) : chain.length-1;
     const steps = [];
     const visited = new Set([idx]);
-    let finalA = 6, finalQ = null;
+    const termMask = terminalMask();
+    let finalA = 7, finalQ = null;
     for(let t=0;t<maxSteps;t++){
-      const f = features({chain, idx, detail:inp.detail, treeChildren:inp.treeChildren, ancient:inp.ancient, extraRatio:inp.extraRatio});
+      const f = features({chainInfo:info, idx, detail:inp.detail, treeChildren:inp.treeChildren, ancient:inp.ancient, extraRatio:inp.extraRatio});
       const q = qValues(f, model);
       const allow = allowedActions(idx, chain.length);
       for(const a of [0,1,2]){
@@ -2523,19 +2691,18 @@ function terminalDisplaySub(sum){
       idx = nextIndex(a, idx, chain.length);
       visited.add(idx);
       if(t===maxSteps-1){
-        const tf = features({chain, idx, detail:inp.detail, treeChildren:inp.treeChildren, ancient:inp.ancient, extraRatio:inp.extraRatio});
+        const tf = features({chainInfo:info, idx, detail:inp.detail, treeChildren:inp.treeChildren, ancient:inp.ancient, extraRatio:inp.extraRatio});
         const tq = qValues(tf, model);
-        finalA = argmaxAllowed(tq, [false,false,false,true,true,true,true,true]);
+        finalA = argmaxAllowed(tq, termMask);
         finalQ = tq;
       }
     }
     if(!ACTIONS[finalA].stop){
-      const tq = finalQ || [];
-      finalA = argmaxAllowed(tq, [false,false,false,true,true,true,true,true]);
+      finalA = argmaxAllowed(finalQ || [], termMask);
     }
     const cls = CLS_NAMES[finalA-3];
     let m = -Infinity;
-    const tq = [3,4,5,6,7].map(a=>finalQ[a]);
+    const tq = [3,4,5,6,7,8].map(a=>finalQ[a]);
     tq.forEach(v=>{ if(v>m) m=v; });
     let sum = 0; const ex = tq.map(v=>{ const e=Math.exp(Math.max(-30,v-m)); sum+=e; return e; });
     const probs = ex.map(v=>v/sum);
@@ -2543,69 +2710,102 @@ function terminalDisplaySub(sum){
     const sorted = probs.slice().sort((a,b)=>b-a);
     const probsMap = {};
     CLS_NAMES.forEach((c,i)=>{ probsMap[c] = +probs[i].toFixed(4); });
+    const group = cls==="STRAT_ABOVE" || cls==="STRAT_BELOW" ? "STRATIFIED" : cls;
     return {
-      cls, label:CLS_LABELS[cls], node:chain[idx], nodeIdx:idx,
+      cls, label:CLS_LABELS[cls], group, node:chain[idx], nodeIdx:idx,
+      inMainChain: !!info.isMain[idx], focalIdx: info.focalIdx, focalHg: chain[info.focalIdx],
       score:Math.round(probs[pIdx]*100),
       margin:+(sorted[0]-sorted[1]).toFixed(3),
-      probs:probsMap, steps
+      probs:probsMap, steps, chain
     };
   }
 
-  return {ACTIONS, CLS_NAMES, CLS_LABELS, FEATURE_NAMES, features, qValues, allowedActions, nextIndex, rollout, infer:rollout, nodeStats, cleanKids};
+  return {ACTIONS, CLS_NAMES, CLS_LABELS, FEATURE_NAMES, features, buildChainInfo, extendForFocal, qValues, allowedActions, nextIndex, rollout, infer:rollout, nodeStats, cleanKids};
 });
 
-const RL_PATERNAL_MODEL = {"version":1,"algo":"Linear DQN (Q-learning with experience replay, target network, potential-based reward shaping)","featureNames":["bias","posFrac","remFrac","logChainLen","cov","logDstr","logDweak","logAstr","hetFrac","missFrac","pathCov","logPathDstr","logPathAstr","ladderFrac","ladderRecent6","hasKids","topoNKids","topoPoly3","topoInternalFrac","topoChainDepth","covKids","meanKidCov","kidsStrongDFrac","kidsStrongAFrac","logDownDstr","logDownAstr","logBestKidDstr","bestKidCov","ancient","extraRatio","inter_covUnres","inter_polyUnres","inter_polyRes","inter_ancLowCov","inter_pathLadder","levelsSincePoly"],"featureMean":[0.0,0.5,0.5,0.86731,0.488254,0.394,0.219273,0.096183,0.050415,0.511746,0.489347,0.91398,0.494637,0.455119,0.329158,0.981562,0.252427,0.47205,0.696308,0.962729,0.780984,0.453925,0.337316,0.540324,0.483858,0.593033,0.392903,0.625909,0.706795,0.077386,0.475423,0.3192,0.152843,0.365392,0.237042,0.060224],"featureScale":[1.0,0.298751,0.298751,0.074179,0.310914,0.301359,0.239197,0.171965,0.131082,0.310914,0.226044,0.299623,0.404657,0.333012,0.272258,0.134623,0.130135,0.244093,0.232762,0.167689,0.322162,0.240488,0.255446,0.324053,0.364159,0.36041,0.299747,0.28763,0.455308,0.101229,0.251961,0.212711,0.146852,0.351665,0.205573,0.097506],"W":[[-0.011589,-0.008113,-0.301327,-0.77651,-3.951232,-3.590118,-0.558517,-0.948619],[-0.061621,0.016252,0.66641,-0.078002,1.723717,0.091096,0.136348,-0.014167],[-0.011173,0.038264,-0.626363,0.09426,-1.714485,-0.078745,-0.129015,-0.060026],[-0.027583,0.007706,0.096967,0.957712,-0.523455,-1.530865,-0.000224,0.218442],[0.026265,0.022991,-0.055014,0.274896,0.062461,-0.072439,0.131657,-0.056208],[0.057858,0.00342,-0.35023,2.184903,1.366032,0.292884,1.045181,0.194645],[-0.000512,-0.021384,-0.035926,-0.2282,-0.309558,-0.035175,0.222651,0.110901],[0.029767,0.049806,0.28452,-0.631839,-0.311708,-0.054593,-0.226631,0.021721],[-0.069775,0.049977,0.011683,0.027384,0.056206,-0.447738,0.00495,0.138367],[-0.002229,0.019057,0.071918,-0.285003,-0.034097,0.041042,-0.178088,0.030298],[-0.017754,-0.004166,-0.309014,1.580407,-0.260111,-1.069268,-0.805815,-0.084924],[-0.077718,0.06897,0.277317,-0.846414,1.256883,1.689316,-0.816912,-1.779222],[-0.083553,-0.008953,-0.073448,-0.069106,0.114978,0.771764,-0.478918,3.351287],[0.015221,0.004964,-0.826533,2.982373,-0.719469,-0.462299,0.412389,0.619902],[-0.025338,0.034758,0.342665,-0.253059,0.137449,0.603811,0.172145,0.204096],[0.009034,-0.023738,0.017984,0.06438,-0.213141,0.078582,-0.029568,-0.034331],[0.014039,-0.049919,0.030558,-0.22763,0.064595,0.139184,0.110215,-0.071079],[-0.02551,-0.031553,-0.006827,-0.252621,-0.073796,-0.170669,-0.08349,0.019018],[-0.007432,0.014728,-0.032725,0.069634,0.158968,0.090166,0.069836,0.044959],[-0.011055,-0.031064,-0.020081,-0.177018,0.832626,-0.67887,0.05492,-0.038561],[-0.045807,-0.020215,0.119059,0.029186,-1.01007,0.320709,-0.712094,0.377365],[-0.024619,0.001296,-0.104373,-0.427211,-0.332693,0.687407,-0.263197,0.134357],[0.017479,0.08091,-0.163866,0.862635,-0.364028,0.038942,0.877664,-0.013203],[-0.040217,0.000327,0.092102,-0.371124,0.344011,0.032622,0.141632,0.055909],[-0.002704,-0.016475,0.097755,-0.199359,-1.113271,0.075287,-0.112092,-0.046349],[-0.0415,0.015214,-0.119936,0.447879,0.119795,-0.461415,-0.443718,0.18203],[0.010907,-0.01843,-0.177986,-0.47983,1.222809,0.436441,0.079765,0.284437],[0.006297,0.009867,-0.008627,0.230044,0.381746,-0.997298,-0.077703,-0.099661],[-0.00845,0.022199,-0.008784,0.070563,0.107775,0.073468,-0.009671,-0.239708],[0.0159,-0.017028,0.728321,-1.111309,-0.899122,-0.703664,-0.146258,1.158942],[-0.000331,-0.014507,-0.115499,0.288495,0.737573,-0.260937,0.776261,-0.311097],[0.026687,-0.058041,0.035546,0.132673,0.017284,0.368184,0.032693,-0.10274],[-0.034681,-0.022958,-0.084712,-0.731206,-0.142345,-1.186737,-0.174775,-0.188567],[-0.046195,0.039219,-0.00913,0.007106,-0.148352,-0.040302,0.027664,-0.141315],[0.009942,-0.011134,0.797846,-2.300986,0.798262,1.03187,-1.574644,-0.610332],[-0.037496,0.019591,0.156612,0.006431,-0.74657,0.010799,-0.22458,-0.194038]],"b":[0.0,0.0,-0.275604,-0.813859,-3.945723,-3.579908,-0.564465,-0.981551],"maxSteps":20};
+const RL_PATERNAL_MODEL = {"version":2,"featureNames":["bias","posFrac","remFrac","logChainLen","cov","logDstr","logDweak","logAstr","hetFrac","missFrac","pathCov","logPathDstr","logPathAstr","ladderFrac","ladderRecent6","hasKids","topoNKids","topoPoly3","topoInternalFrac","topoChainDepth","covKids","meanKidCov","kidsStrongDFrac","kidsStrongAFrac","logDownDstr","logDownAstr","logBestKidDstr","bestKidCov","ancient","extraRatio","inter_covUnres","inter_polyUnres","inter_polyRes","inter_ancLowCov","inter_pathLadder","levelsSincePoly","isGapNode","gapNodeFrac","prevMainDstr","nextMainDstr","prevMainCov","nextMainCov","focalDstr","focalCov","relFocalPos","isGapAboveFocal","isGapBelowFocal","sibAstrExclFrac","interFocalWeakGapStrong","interFocalStrongDownWeak","interGapDownWeak","strongFrac"],"actions":["ADV_1","ADV_3","BACK_1","RESOLVED","STAR","STRAT_ABOVE","STRAT_BELOW","LOWCOV","MIXED"],"maxSteps":20,"gamma":0.93,"featureMean":[1.0,0.5,0.5,0.823101,0.669871,0.45716,0.817984,0.218525,0.018492,0.318085,0.67829,0.922214,0.901684,0.507195,0.476131,0.987892,0.240482,0.467415,0.719998,0.973539,0.367727,0.263487,0.355237,0.1585,0.535999,0.224511,0.443424,0.648413,0.683573,0.028426,0.216263,0.307653,0.159748,0.230454,0.353645,0.06845,0.037426,0.037427,0.453408,0.437873,0.647255,0.642065,0.34722,0.656716,-0.47609,0.021084,0.016342,0.013827,0.006605,0.006896,0.024951,0.447848],"featureScale":[1.0,0.300714,0.300714,0.075635,0.208644,0.178166,0.753385,0.381306,0.057073,0.198249,0.185667,0.218931,0.444228,0.374798,0.305558,0.109374,0.106302,0.239994,0.229446,0.140911,0.195848,0.145094,0.163061,0.21738,0.233292,0.384812,0.193048,0.238629,0.465069,0.051892,0.118635,0.179893,0.105184,0.236555,0.28259,0.105125,0.189807,0.053807,0.185969,0.199324,0.242733,0.243634,0.2294,0.213969,0.304533,0.14366,0.126796,0.110795,0.069144,0.062461,0.142158,0.40916],"W":[[0.050716,-0.013978,0.000985,0.012225,-0.023668,6.2e-05,-2.7e-05,-0.052642,0.03053],[0.018015,-0.018763,-0.051142,0.161722,-0.409229,-0.313268,-0.780915,-0.639758,-0.478487],[0.008234,-0.045796,0.095516,-0.141933,0.389774,0.366858,0.735956,0.612875,0.470047],[-0.068649,0.031482,-0.395352,-0.532152,0.082396,0.109099,0.19905,-0.642467,-0.585956],[-0.036127,0.043859,0.089347,-0.02016,0.138489,-0.188226,0.101069,-0.0928,0.008124],[-0.054093,0.011494,-0.466447,0.180221,0.344966,0.248642,0.155612,0.23023,0.121963],[-0.003971,-0.009284,-0.158685,-0.355693,-1.085346,-0.605716,-0.079071,-0.012097,-0.209602],[0.050986,-0.011503,0.208717,-0.385529,0.686697,-0.834468,-0.557487,-0.141371,0.268638],[0.003259,0.043147,0.071875,-0.709702,-0.319613,-0.171805,-0.179137,-0.260949,0.45214],[0.026831,0.012465,0.105262,-0.304514,-0.03065,0.084715,-0.018651,0.071876,0.02374],[0.016462,0.020299,0.322058,0.285048,0.650771,0.017528,0.361657,-0.765909,0.382864],[-0.014158,-0.025935,1.1541,-0.616269,-0.764398,-0.444341,-0.083141,1.397901,-0.906451],[0.051532,-0.013744,-0.21741,-0.752222,-0.430749,0.050942,-0.214255,-0.688138,0.480512],[-0.012872,-0.019443,-0.413996,-0.225801,-0.164223,0.098328,-0.451852,-0.545298,0.287132],[0.014659,0.010866,-0.086621,0.184219,0.303419,-0.293616,0.023338,-0.026497,-0.041434],[-0.054973,0.002645,-0.056734,0.423414,-0.446771,0.082311,-0.086614,0.007492,0.01962],[-0.037306,-0.015448,0.058624,-0.115483,0.239568,-0.059319,-0.07052,-0.015606,-0.010446],[0.020919,0.032758,0.059487,-0.093359,0.028332,-0.034376,0.021161,-0.050897,-0.029379],[0.055802,-0.044918,-0.004608,-0.046472,-0.024428,-0.01157,-0.025716,-0.023086,0.206141],[0.005769,-0.002729,-0.045391,-0.084457,0.198947,0.156099,-0.050145,0.009174,-0.107396],[-0.014353,0.011562,0.050146,-0.289055,0.895066,0.310502,0.057694,0.014503,-0.006773],[0.034139,0.008203,0.212637,0.233878,0.746453,-0.199751,-0.169056,-0.148075,-0.05928],[0.028166,0.004412,0.01278,-0.059108,-0.147341,-0.013316,0.103147,0.065288,-0.020929],[0.024323,-0.013309,-0.147764,-0.138073,-0.431256,0.639708,-0.149834,0.061328,0.026007],[-0.017772,0.001175,-0.079859,-0.058095,0.483581,0.216529,-0.065838,0.013478,-0.03811],[0.000683,0.020485,0.155706,0.403609,0.244431,0.165834,0.188188,-0.10594,-0.020237],[0.011897,0.035142,-0.063585,0.056866,-0.547693,0.05938,-0.204314,-0.021961,0.064601],[0.000581,0.022091,-0.150106,-0.538776,-1.264371,0.490645,0.322782,0.058916,0.19717],[-0.005561,0.013155,-0.016561,-0.00449,-0.035438,-0.04413,0.003854,-0.088802,0.007473],[0.024418,-0.052963,-0.010969,0.038899,-0.055885,-0.036072,-0.008382,0.010376,0.010953],[-0.00039,0.04179,0.008631,-0.196742,0.112023,0.203555,-0.067753,0.048794,-0.019384],[0.027102,-0.017633,-0.028852,0.046693,-0.103493,-0.037093,-0.004243,0.028125,-0.070178],[-0.040241,0.026572,-0.00264,-0.248894,0.090159,0.041689,-0.074621,-0.010324,-0.031629],[0.000253,0.050386,-0.0076,0.017271,0.036718,-0.014451,-0.037275,0.039599,0.01061],[-0.002114,0.041788,0.410908,0.550055,-0.119578,0.295904,0.001527,-0.24777,-0.455501],[-0.018434,0.085832,0.040127,-0.062294,-0.320211,-0.21195,0.022125,0.036826,0.010539],[0.017884,-0.001626,-0.04614,-0.167921,0.208196,0.201696,0.590018,0.06019,0.059484],[-0.040449,0.009676,0.153672,-0.511458,-0.820759,0.26802,0.11939,-0.163649,-0.39972],[-0.042448,-0.019385,-0.090348,-0.029262,0.032465,0.160574,0.194709,0.035239,0.074136],[0.059466,-0.006106,-0.081687,0.163628,-0.070854,-0.262653,0.031929,0.035135,-0.026296],[0.018799,0.03016,0.098961,0.059115,-0.028841,-0.062747,-0.171402,-0.190154,-0.060575],[-0.06641,0.017574,0.097228,0.049509,0.37478,-1.396755,-0.299053,-0.172271,-0.156121],[-0.000508,0.016192,0.197645,0.952003,-0.430412,0.233441,0.042892,0.065952,0.113625],[-0.005258,0.012107,-0.270255,0.578117,0.023799,0.866669,0.210736,0.053286,0.12236],[0.001153,0.014695,0.887451,-0.421542,-0.309918,-0.785716,-0.072953,-0.436475,-0.151275],[-0.048548,0.04012,-0.032972,-0.071263,0.08471,0.290285,-0.225475,-0.031705,-0.001599],[-0.003942,0.025467,0.027769,-0.335503,0.122236,-0.13824,0.664152,0.034241,0.034381],[-0.022087,-0.033455,0.077964,-0.112827,0.001173,0.058769,0.021213,0.004437,-0.021261],[-0.003266,0.015735,-0.007696,0.080507,-0.467482,0.257342,0.207897,-0.010037,-0.01056],[0.023567,0.065459,-0.010442,-0.072677,-0.210736,0.103268,0.350082,-0.02698,-0.017606],[-0.018032,-0.029646,0.139108,0.296668,0.125177,-0.256428,-0.658154,0.028874,0.041955],[0.009362,0.000142,-0.170138,-0.140496,0.568139,-0.252271,-0.090194,-0.190234,-0.14436]],"b":[0.0,0.0,-0.424222,-1.124353,-2.209269,-2.246274,-1.808661,-1.180657,-2.012554],"metrics":{"overallAcc":0.9405,"macroF1":0.9399},"algo":"Linear DQN (Q-learning + experience replay + target network; 52 features, 9 actions; expanded backbone gap layers)"};
 
 function scoreRlPaternal(sum,treeChildren){
   if(!sum || !sum.res || sum.noEvidence){
-    return {score:0,level:"none",title:"RL 星簇 / 父系分层",label:"无可用位点",cls:null,node:null,nodeIdx:0,steps:[],stepsText:"—",probs:{},
+    return {score:0,level:"none",title:"RL 星簇 / 父系分层",label:"无可用位点",cls:null,group:null,stratKind:null,stratInterval:null,node:null,nodeIdx:0,steps:[],stepsText:"—",probs:{},
       reasons:["没有可评估的 Y 位点链。"]};
   }
-  const chain=(sum.chain && sum.chain.length ? sum.chain : (sum.res.chain||[])).slice();
+  const baseChain=(sum.chain && sum.chain.length ? sum.chain : (sum.res.chain||[])).slice();
   const tc=treeChildren || sum.treeChildren || children || {};
-  const extraRatio=(sum.extraCount||0)/Math.max(1,(sum.der||0)+(sum.extraCount||0));
-  const out=RLPaternalCore.rollout({chain,detail:sum.res.detail||{},treeChildren:tc,ancient:RUN_ANCIENT?1:0,extraRatio},RL_PATERNAL_MODEL);
   const detail=sum.res.detail||{};
-  const ni=Math.max(0,Math.min(chain.length-1,out.nodeIdx||0));
-  const st=RLPaternalCore.nodeStats(detail,chain[ni]);
+  const extraRatio=(sum.extraCount||0)/Math.max(1,(sum.der||0)+(sum.extraCount||0));
+  const focalHg=(sum.best && baseChain.indexOf(sum.best)>=0) ? sum.best : baseChain[baseChain.length-1];
+  // 仅为 RL 探索候选链补入本层下游有位点信号的候选支（不改动主分型链、不改末端命名）
+  const candChain=RLPaternalCore.extendForFocal ? RLPaternalCore.extendForFocal(baseChain,focalHg,tc,detail) : baseChain;
+  const out=RLPaternalCore.rollout({chain:candChain,focalHg,detail,treeChildren:tc,ancient:RUN_ANCIENT?1:0,extraRatio},RL_PATERNAL_MODEL);
+  const expChain=(out.chain && out.chain.length) ? out.chain : candChain;
+  const ni=Math.max(0,Math.min(expChain.length-1,out.nodeIdx||0));
+  const st=RLPaternalCore.nodeStats(detail,expChain[ni]);
   let lad=0, lad6=0, calledSum=0, totalSum=0;
-  for(let i=0;i<=ni && i<chain.length;i++){
-    const s=RLPaternalCore.nodeStats(detail,chain[i]);
+  for(let i=0;i<=ni && i<expChain.length;i++){
+    const s=RLPaternalCore.nodeStats(detail,expChain[i]);
     calledSum+=s.called; totalSum+=s.total;
     if(s.Dstr>=2 && s.Astr===0){ lad++; if(i>=ni-5) lad6++; }
   }
   const pathCov=calledSum/Math.max(1,totalSum);
-  const kids=RLPaternalCore.cleanKids(tc,chain[ni]);
+  const kids=RLPaternalCore.cleanKids(tc,expChain[ni]);
   let covKidsCnt=0;
   kids.forEach(k=>{ const ks=RLPaternalCore.nodeStats(detail,k); if(ks.total>0 && ks.cov>=0.2) covKidsCnt++; });
   const covKids=kids.length?covKidsCnt/kids.length:0;
   const extraPct=(extraRatio*100).toFixed(1);
   const actName={ADV_1:"进1层",ADV_3:"进3层",BACK_1:"回退1层"};
   const stepsText=out.steps.length?out.steps.map(s=>actName[s.action]||s.action).join("→")+"→停步":"末端直接停步";
-  let reasons=[];
+
+  const mainSet=new Set(baseChain);
+  let prevA=null, nextA=null;
+  for(let j=ni-1;j>=0;j--){ if(mainSet.has(expChain[j])){ prevA=expChain[j]; break; } }
+  for(let j=ni+1;j<expChain.length;j++){ if(mainSet.has(expChain[j])){ nextA=expChain[j]; break; } }
+  const focalIdx=(out.focalIdx!=null?out.focalIdx:expChain.length-1);
+  const fHg=out.focalHg||focalHg;
+
+  let reasons=[], stratKind=null, stratInterval=null, stratPosDesc="";
   if(out.cls==="STAR"){
     reasons.push(`判定节点 ${out.node} 有强衍生支持（强阳性 ${st.Dstr} 个），但子支未形成稳定单一衍生支系（具强阳性子支比例低）。`);
     reasons.push(`下游子支可评估覆盖比例约 ${(covKids*100).toFixed(0)}%：属于已评估但呈辐射未细分形态，而非单纯因缺测保守。`);
-    reasons.push(`RL 决策路径：${stepsText}，停在链第 ${ni+1} 层。`);
-  } else if(out.cls==="STRATIFIED"){
-    reasons.push(`截至判定节点 ${out.node} 共有 ${lad} 层具备 ≥2 强阳性且无强阴冲突的独立支持（近 6 层中 ${lad6} 层），呈逐层累积的父系分层/嵌套分叉特征。`);
-    reasons.push(`链路径覆盖率约 ${(pathCov*100).toFixed(0)}%，下游兄弟支多有可评估覆盖或明确祖先型排除证据。`);
-    reasons.push(`RL 决策路径：${stepsText}，停在链第 ${ni+1} 层。`);
+    reasons.push(`RL 决策路径：${stepsText}，停在展开候选链第 ${ni+1} 层。`);
+  } else if(out.cls==="STRAT_ABOVE"){
+    const benHg=(ni<focalIdx)?fHg:(nextA||fHg);
+    const upHg=prevA||fHg;
+    const downSt=RLPaternalCore.nodeStats(detail,benHg);
+    stratKind="STRAT_ABOVE";
+    stratInterval=[upHg,benHg];
+    stratPosDesc=`上一层 ${upHg} 与本层 ${benHg} 之间`;
+    reasons.push(`切层位置：在上一层 ${upHg} 与本层 ${benHg} 之间新切出一层 ${out.node}（X 层位于本层上游，RL 回退/停步在 ${upHg}→${benHg} 之间的中间层，而非直接停本层）。`);
+    reasons.push(`证据区分：新切层 ${out.node} 有独立强衍生支持（强阳性 ${st.Dstr}、强阴 ${st.Astr}），而本层 ${benHg} 强阳 ${downSt.Dstr}、强阴 ${downSt.Astr}、覆盖率约 ${(downSt.cov*100).toFixed(0)}%——本层未站稳（部分覆盖或祖先型排除），故停在 X 层 ${out.node}。`);
+    reasons.push(`链路径覆盖率约 ${(pathCov*100).toFixed(0)}%；RL 决策路径：${stepsText}，停在展开候选链第 ${ni+1} 层${out.inMainChain?"":"（主链间隙补入的中间层）"}。`);
+  } else if(out.cls==="STRAT_BELOW"){
+    const benHg=prevA||fHg;
+    const kidHg=(ni>focalIdx)?(nextA||benHg):(nextA||benHg);
+    const upSt=RLPaternalCore.nodeStats(detail,benHg);
+    const downSt=RLPaternalCore.nodeStats(detail,kidHg);
+    stratKind="STRAT_BELOW";
+    stratInterval=[benHg,kidHg];
+    stratPosDesc=`本层 ${benHg} 与下游支系 ${kidHg} 之间`;
+    reasons.push(`切层位置：在本层 ${benHg} 与下游支系 ${kidHg} 之间新切出一层 ${out.node}（Y 层位于本层之下、下游支系之上，样本确证到中间新层 ${out.node}）。`);
+    reasons.push(`证据区分：本层 ${benHg} 已强阳站稳（强阳 ${upSt.Dstr}），新切层 ${out.node} 另有独立强阳（强阳 ${st.Dstr}、强阴 ${st.Astr}）；而下游支系 ${kidHg} 强阳仅 ${downSt.Dstr}（覆盖约 ${(downSt.cov*100).toFixed(0)}%、下游具强阳子支比例 ${(covKids*100).toFixed(0)}% 未稳定主导分化），故停在 Y 层 ${out.node} 而不继续下探 ${kidHg}。`);
+    reasons.push(`链路径覆盖率约 ${(pathCov*100).toFixed(0)}%；RL 决策路径：${stepsText}，停在展开候选链第 ${ni+1} 层${out.inMainChain?"":"（主链间隙补入的中间层）"}。`);
   } else if(out.cls==="LOWCOV"){
-    reasons.push(`链路径覆盖率约 ${(pathCov*100).toFixed(0)}%，判定节点强阳性 ${st.Dstr} 个、强阴 ${st.Astr} 个；覆盖不足以区分星簇或分层。`);
-    reasons.push(`按保守上游处理：单纯质量差/低覆盖不标星，也不把缺测误判为分层。`);
-    reasons.push(`RL 决策路径：${stepsText}，停在链第 ${ni+1} 层。`);
+    reasons.push(`链路径覆盖率约 ${(pathCov*100).toFixed(0)}%，判定节点强阳性 ${st.Dstr} 个、强阴 ${st.Astr} 个；覆盖不足以区分星簇或两类切层。`);
+    reasons.push(`按保守上游处理：单纯质量差/低覆盖不标星，也不把缺测误判为父系分层或新切层。`);
+    reasons.push(`RL 决策路径：${stepsText}，停在展开候选链第 ${ni+1} 层。`);
   } else if(out.cls==="MIXED"){
     reasons.push(`判定节点强阴冲突 ${st.Astr} 个、异质/其它等位信号偏高，离链衍生比约 ${extraPct}%。`);
     reasons.push(`更像现代污染混入或多个 Y 谱系并存，建议先按污染/混合复核，不据此判星簇或父系分层。`);
-    reasons.push(`RL 决策路径：${stepsText}，停在链第 ${ni+1} 层。`);
+    reasons.push(`RL 决策路径：${stepsText}，停在展开候选链第 ${ni+1} 层。`);
   } else {
-    reasons.push(`判定节点 ${out.node} 具明确衍生支持（强阳性 ${st.Dstr}），RL 沿链收敛于该细分支系（链第 ${ni+1} 层）。`);
-    reasons.push(`决策路径：${stepsText}；未见需要归入星簇、父系分层或低覆盖的特殊形态信号。`);
+    reasons.push(`判定节点 ${out.node} 具明确衍生支持（强阳性 ${st.Dstr}），RL 沿展开候选链收敛于该细分支系（链第 ${ni+1} 层）。`);
+    reasons.push(`决策路径：${stepsText}；样本沿主链正常逐层细分至该节点，不属于新切层截停、星簇辐射或低覆盖保守形态。`);
   }
   return {
     score:out.score, level:out.score>=70?"high":(out.score>=45?"mid":"low"),
-    title:"RL 判定："+out.label, label:out.label, cls:out.cls, node:out.node, nodeIdx:ni,
+    title:"RL 判定："+out.label, label:out.label, cls:out.cls, group:out.group||(out.cls.indexOf("STRAT_")===0?"STRATIFIED":out.cls),
+    stratKind, stratInterval, stratPosDesc,
+    node:out.node, nodeIdx:ni, expChainLen:expChain.length, inMainChain:!!out.inMainChain,
     steps:out.steps, stepsText, probs:out.probs, reasons,
     ladderLevels:lad, pathCov:+pathCov.toFixed(4), covKids:+covKids.toFixed(4)
   };
@@ -2630,7 +2830,7 @@ function renderYDiagnostics(sum){
   </div>`;
   if(!dg.rl) return "";
   return `<div class="detail-section-head"><div class="detail-section-h">星簇 / 父系分层</div></div>
-    <div class="ancient-cands">${card(dg.rl,"RL","基于 YFull 拓扑离线训练的 Q-learning 策略：在链上学习前进/回退/停步，区分星簇短枝辐射与父系逐层分叉；不能替代群体扩张统计证明。")}${card(Object.assign({},dg.layer,{title:"Y 混合 / 污染冲突提示"}),"冲突","仅衡量杂合、异质、强阴冲突与竞争支系并存；原“分层/复合”分数更名归位。")}</div>`;
+    <div class="ancient-cands">${card(dg.rl,"RL","基于真实 YFull 拓扑离线训练的 Q-learning 策略（52 特征 × 9 动作）：候选链补入主链跳过的中间层后学习停步，区分星簇辐射与两类新切层位置（上一层↔本层之间 / 本层↔下游支系之间）；为样本形态提示，非群体扩张/TMRCA 证明。")}${card(Object.assign({},dg.layer,{title:"Y 混合 / 污染冲突提示"}),"冲突","仅衡量杂合、异质、强阴冲突与竞争支系并存；原“分层/复合”分数更名归位。")}</div>`;
 }
 function privateSiteTable(rows,type){
   if(!rows.length) return "";
@@ -3659,7 +3859,7 @@ function bindExport(rows){
       if(!s||!s.diagnostics) return "";
       const d=s.diagnostics;
       let out=`\n[${tag} 形态与质量诊断]\n`;
-      if(d.rl) out+=`强化学习星簇/父系分层: ${d.rl.label} (${d.rl.score}%，节点 ${d.rl.node||"—"}) - ${d.rl.reasons.join("；")}\n`;
+      if(d.rl) out+=`强化学习星簇/父系分层: ${d.rl.label} (${d.rl.score}%，节点 ${d.rl.node||"—"}${d.rl.stratInterval?`，切层区间 ${d.rl.stratInterval[0]} ↔ ${d.rl.stratInterval[1]}`:""}) - ${d.rl.reasons.join("；")}\n`;
       out+=`Y 混合/污染冲突提示: ${d.layer.score}% (${d.layer.level}) - ${d.layer.reasons.join("；")}\n`;
       const other=s.otherReferenceSites||[];
       const priv=s.privateSites||[];
@@ -3883,15 +4083,23 @@ function renderPng(){
     const d=v&&v.diagnostics&&v.diagnostics.rl;
     return d?`${d.label} ${d.score}%（节点 ${d.node||"—"}）`:"—";
   };
+  const drawRlLine=(txt,yy)=>{
+    let fs=12;
+    const fontAt=s=>fs+"px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.font=fontAt(fs);
+    while(ctx.measureText(txt).width>(W-pad*2) && fs>9){ fs-=0.5; ctx.font=fontAt(fs); }
+    ctx.fillText(txt,pad,yy);
+    ctx.font="12px -apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+  };
   if(ancient){
-    ctx.fillText(`ISOGG RL：${rlTxt(small)}　｜　Y-SNP RL：${rlTxt(big)}`,pad,H-118);
+    drawRlLine(`ISOGG RL：${rlTxt(small)}　｜　Y-SNP RL：${rlTxt(big)}`,H-118);
     ctx.fillStyle="#8a5a18";
     ctx.fillText(`古DNA参数：末端${r.stat.ancientTrim}bp，MAPQ/BQ≥${r.stat.ancientMapQ}/${r.stat.ancientBQ}，深度≥${r.stat.ancientMinDepth}，强证据≥${r.stat.ancientStrongDepth}读段；杂合/异质单列。`,pad,H-96);
     ctx.fillStyle="#5b6472";
     ctx.fillText(`ISOGG 与 Y-SNP 并列导出；星簇/父系分层为离线强化学习策略形态提示，非群体 TMRCA 证明。`,pad,H-74);
     ctx.fillText(`v${TOOL_VERSION}（${BUILD_DATE} ${BUILD_TIME}）`,pad,H-50);
   } else {
-    ctx.fillText(`ISOGG RL：${rlTxt(small)}　｜　Y-SNP RL：${rlTxt(big)}`,pad,H-74);
+    drawRlLine(`ISOGG RL：${rlTxt(small)}　｜　Y-SNP RL：${rlTxt(big)}`,H-74);
     ctx.fillText(`参考：ISOGG 策展版快照 + ${bigLabel} · 本地分型 · v${TOOL_VERSION}（${BUILD_DATE} ${BUILD_TIME}）`,pad,H-50);
   }
   ctx.fillText("仅供祖源研究参考，不构成医学或临床结论",pad,H-28);

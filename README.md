@@ -1,6 +1,6 @@
 # Y染色体分型工具（Y-DNA Haplogroup）
 
-**v1.7.58 · 2027-01-01** · 浏览器本地分型 · hg19 / hg38 / T2T 三套坐标 · ISOGG 小树 + Y-SNP（默认 YFull YTree）大树 · 古 DNA 模式 · RL 星簇/父系分层诊断
+**v1.7.59 · 2027-01-01** · 浏览器本地分型 · hg19 / hg38 / T2T 三套坐标 · ISOGG 小树 + Y-SNP（默认 YFull YTree）大树 · 古 DNA 模式 · RL 星簇/父系分层诊断
 
 基因型矩阵（TXT/VCF/CSV）、chrY BAM、chrY FASTA 全部在浏览器本地处理，**不上传任何样本数据**。
 
@@ -16,7 +16,7 @@
 
 ### 方式二：本地解压双击（无需联网）
 
-解压后保持 `index.html` 与 `resources/` 同级，直接用 Chrome / Edge 打开 `index.html`（也可直接用 `Y染色体分型工具_瘦版_v1.7.58.html` 文件名）。`file://` 下 `<script src="./resources/...">` 不受 CORS 限制。也可运行 `python3 -m http.server 8000` 后访问本地端口。
+解压后保持 `index.html` 与 `resources/` 同级，直接用 Chrome / Edge 打开 `index.html`（也可直接用 `Y染色体分型工具_瘦版_v1.7.59.html` 文件名）。`file://` 下 `<script src="./resources/...">` 不受 CORS 限制。也可运行 `python3 -m http.server 8000` 后访问本地端口。
 
 单独使用不带 `resources/` 的瘦版 HTML 时，会自动回退 Gitee 在线 API 拉取坐标和 YFull 大树（需要网络可达 Gitee API）。
 
@@ -28,14 +28,15 @@ python3 classifier.py sample.txt --assembly hg19 --json out.json --tsv out.tsv
 python3 y_hg_bam.py sample_chrY.bam --assembly auto --json out.json --tsv out.tsv
 ```
 
-## v1.7.58 主要能力
+## v1.7.59 主要能力
 
 - **双参考并列**：ISOGG 小树（O1b1a1 等）与 Y-SNP 大树（YFull，含 `PK4*` 等末端命名）并列展示，PNG 导出同时带 ISOGG 与 Y-SNP 两列。
 - **古 DNA 模式**：读段两端 trim、MAPQ/BQ/深度过滤；单纯低覆盖/质量差回退上游时 **Y-SNP 不自动标 `*`**；`PK4*` 仅对明确确认样本作为 Y-SNP 末端命名保留。
-- **星簇 / 父系分层（强化学习策略）**：内置离线 Linear DQN 策略（36 维特征 × 8 动作，沿父系链前进/回退/停步），区分五类形态：`普通已解析`、`星簇辐射`、`父系分层（逐层分叉）`、`低覆盖保守上游`、`混合/污染冲突`。
-  - 父系分层按 Y 谱系层级分叉与共祖深度口径理解，不再与混合/污染混为一谈；原 `layerScore` 更名归位为「Y 混合 / 污染冲突提示」。
-  - 模型在真实 YFull 拓扑上构造模拟环境离线训练（28 轮，Adam + 经验回放 + 目标网络），训练与浏览器推理共用同一份 `rl_paternal_core.js` 特征函数。
-  - 独立模拟留出集（2,100 例）准确率 95.38%、宏 F1 95.40%，父系分层召回 98.10%，低覆盖误判星率 0%。以上为模拟机制测试指标，单样本 Y 形态不等同于群体扩张/TMRCA 证明。
+- **星簇 / 父系分层（强化学习策略）**：内置离线 Linear DQN 策略（52 维特征 × 9 动作，在补入主链间隙中间层的候选链上前进/回退/停步），区分六类形态：`已细分支系（RESOLVED）`、`星簇辐射候选（STAR）`、`父系分层·上一层与本层间（STRAT_ABOVE）`、`父系分层·本层与下游支系间（STRAT_BELOW）`、`低覆盖保守上游（LOWCOV）`、`混合/污染冲突（MIXED）`。
+  - 分层切层位置细分：区分「上一层 P 与本层 N 之间新切一层 X」（本层未站稳，样本确证在中间层 X）与「本层 N 与下游支系 K 之间新切一层 Y」（本层已强阳站稳、Y 另有强阳而下游 K 未稳定主导分化），RL 停步候选节点即新切层本身。
+  - 父系分层按 Y 谱系层级分叉与共祖深度口径理解，不再与混合/污染混为一谈；原 `layerScore` 归位为「Y 混合 / 污染冲突提示」。
+  - 模型在真实 YFull v14.06.0 拓扑上构造模拟环境离线训练（36 轮，Adam + 经验回放 + 目标网络 + Huber 损失），训练与浏览器推理共用同一份 `rl_paternal_core.js` 特征与展开链代码。
+  - 独立模拟留出集（种子 987654321，2520 例含 OOD）：总准确率 94.05%、宏 F1 93.99%；STRAT_ABOVE 召回 93.10%（精确停对新切层节点 92.14%），STRAT_BELOW 召回 95.00%（精确停对新切层节点 89.05%），两方向互混率 0.71% / 0.95%，低覆盖误判星率 0.00%。现代切层子集精确停层 94.62% / 90.38%，低覆盖误判分层率 0.00%。以上为模拟机制测试指标，单样本 Y 形态不等同于群体扩张/TMRCA 证明。
 
 ## 从源码重建与重训
 
@@ -66,4 +67,4 @@ python3 train_paternal_rl.py
 - 本工具仅用于遗传与祖源研究，不构成医学或临床结论。
 - 页面与仓库文件不注入任何第三方平台水印或统计脚本。
 
-index.html MD5：`1a22305cf75774043982580e5507fce1`
+index.html MD5：`26a588d47295dcb5c2f71482317e5598`
